@@ -123,7 +123,7 @@ En el MacBook Air M1 conviene tener levantado un solo laboratorio. Las redes de 
 
 1. Preparar la VM, Docker, Containerlab y los módulos del kernel con las secciones 1 y 2 de la [guía de MPLS-CORP](MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md). Esa preparación sirve para los dos proyectos.
 2. Desplegar y probar [MPLS-CORP](MPLS-CORP/README.md) hasta el ping entre sucursales y la captura con dos etiquetas a la entrada de P y una a la salida.
-3. Seguir con [MPLS-EMPRESARIAL](MPLS-EMPRESARIAL/README.md). El diseño completo, incluidas las fases que todavía no están en el YAML, está en [el plan](MPLS-EMPRESARIAL/PLAN_MPLS_EMPRESARIAL.md).
+3. Seguir con [MPLS-EMPRESARIAL](MPLS-EMPRESARIAL/README.md). El diseño por fases está en [el plan](MPLS-EMPRESARIAL/PLAN_MPLS_EMPRESARIAL.md). El YAML ya incluye eBGP y BFD.
 
 ## Qué hay en cada carpeta
 
@@ -141,7 +141,8 @@ MPLS-EMPRESARIAL/
   GUIA_EJECUCION_Y_PRUEBAS.md    Despliegue, pruebas y resultados esperados
   PLAN_MPLS_EMPRESARIAL.md       Diseño por fases, defensa y trabajo siguiente
   mpls-empresa.clab.yml          Doce nodos
-  configs/                       FRR de pe1, p, p2 y pe2
+  configs/                       FRR del núcleo y de los cuatro CE
+  scripts/                       Arranque de FRR y ensayo de BFD
   apps/pedidos/                  API y cliente del pedido
 ```
 

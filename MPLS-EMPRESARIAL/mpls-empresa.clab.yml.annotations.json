@@ -1,7 +1,450 @@
 {
   "freeTextAnnotations": [],
   "freeShapeAnnotations": [],
-  "trafficRateAnnotations": [],
+  "trafficRateAnnotations": [
+    {
+      "id": "traffic-rate-pc-a-eth1",
+      "position": {
+        "x": 132,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "pc-a",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce1-eth2",
+      "position": {
+        "x": 198,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "ce1",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce1-eth1",
+      "position": {
+        "x": 352,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "ce1",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe1-eth1",
+      "position": {
+        "x": 418,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "pe1",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe1-eth2",
+      "position": {
+        "x": 572,
+        "y": 188
+      },
+      "label": "autocreated",
+      "nodeId": "pe1",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p-eth1",
+      "position": {
+        "x": 638,
+        "y": 242
+      },
+      "label": "autocreated",
+      "nodeId": "p",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe1-eth3",
+      "position": {
+        "x": 418,
+        "y": 188
+      },
+      "label": "autocreated",
+      "nodeId": "pe1",
+      "interfaceName": "eth3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p2-eth3",
+      "position": {
+        "x": 352,
+        "y": 242
+      },
+      "label": "autocreated",
+      "nodeId": "p2",
+      "interfaceName": "eth3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p-eth3",
+      "position": {
+        "x": 561,
+        "y": 305
+      },
+      "label": "autocreated",
+      "nodeId": "p",
+      "interfaceName": "eth3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p2-eth1",
+      "position": {
+        "x": 429,
+        "y": 305
+      },
+      "label": "autocreated",
+      "nodeId": "p2",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p-eth2",
+      "position": {
+        "x": 638,
+        "y": 368
+      },
+      "label": "autocreated",
+      "nodeId": "p",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe2-eth1",
+      "position": {
+        "x": 572,
+        "y": 422
+      },
+      "label": "autocreated",
+      "nodeId": "pe2",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-p2-eth2",
+      "position": {
+        "x": 352,
+        "y": 368
+      },
+      "label": "autocreated",
+      "nodeId": "p2",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe2-eth3",
+      "position": {
+        "x": 418,
+        "y": 422
+      },
+      "label": "autocreated",
+      "nodeId": "pe2",
+      "interfaceName": "eth3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe2-eth2",
+      "position": {
+        "x": 572,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "pe2",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce2-eth1",
+      "position": {
+        "x": 638,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "ce2",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce2-eth2",
+      "position": {
+        "x": 799,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "ce2",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-srv-a-eth1",
+      "position": {
+        "x": 871,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "srv-a",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pc-b-eth1",
+      "position": {
+        "x": 858,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "pc-b",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce-b1-eth2",
+      "position": {
+        "x": 792,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "ce-b1",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce-b1-eth1",
+      "position": {
+        "x": 638,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "ce-b1",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe1-eth4",
+      "position": {
+        "x": 572,
+        "y": 125
+      },
+      "label": "autocreated",
+      "nodeId": "pe1",
+      "interfaceName": "eth4",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-pe2-eth4",
+      "position": {
+        "x": 418,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "pe2",
+      "interfaceName": "eth4",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce-b2-eth1",
+      "position": {
+        "x": 352,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "ce-b2",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-ce-b2-eth2",
+      "position": {
+        "x": 198,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "ce-b2",
+      "interfaceName": "eth2",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "traffic-rate-srv-b-eth1",
+      "position": {
+        "x": 132,
+        "y": 485
+      },
+      "label": "autocreated",
+      "nodeId": "srv-b",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 20,
+      "borderWidth": 0,
+      "borderRadius": 4,
+      "width": 50,
+      "height": 30
+    }
+  ],
   "scriptButtonAnnotations": [],
   "groupStyleAnnotations": [],
   "networkNodeAnnotations": [],
@@ -94,6 +537,23 @@
   "edgeAnnotations": [],
   "aliasEndpointAnnotations": [],
   "viewerSettings": {
-    "nodeStyle": "boxed"
+    "nodeStyle": "boxed",
+    "style": "default",
+    "linkLabelMode": "show-all",
+    "lastNonTelemetryLinkLabelMode": "show-all",
+    "nodeBoxSpacing": "default",
+    "linkStyle": "straight",
+    "linkCurvature": 0.5,
+    "mgmtNetworkBadge": "hover",
+    "showNodeCpu": false,
+    "telemetryNodeSizePx": 40,
+    "telemetryInterfaceSizePercent": 100,
+    "showRateLabels": true,
+    "autoCreateTrafficRateAnnotations": true,
+    "animateTraffic": true,
+    "gridLineWidth": 0.5,
+    "gridStyle": "dotted",
+    "gridColor": null,
+    "gridBgColor": null
   }
 }

@@ -11,7 +11,7 @@ cd "/Users/oliverolvera/Documents/GitHub - Personal/L3VPN-over-MPLS/MPLS-EMPRESA
 ls mpls-empresa.clab.yml configs/{pe1,pe2,p,p2}/{daemons,frr.conf} apps/pedidos/{server.py,cliente.py}
 ```
 
-Doce contenedores. Cuatro routers FRR, cuatro CE Alpine y cuatro terminales Python. La gestión es `172.20.21.0/24`. El nombre de cada contenedor es `clab-mpls-empresa-<nodo>`.
+Doce contenedores. Ocho routers FRR (cuatro de núcleo y cuatro CE) y cuatro terminales Python. La gestión es `172.20.21.0/24`. El nombre de cada contenedor es `clab-mpls-empresa-<nodo>`. Los CE solo arrancan `bgpd`.
 
 | Enlace | Direcciones | Función |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Doce contenedores. Cuatro routers FRR, cuatro CE Alpine y cuatro terminales Pyth
 `srv-b` suma `10.202.20.10/32` en `lo`. Ese prefijo solo se anuncia dentro de `CUST_B`.
 
 - **OSPF y LDP.** Los cuatro routers publican su loopback en el área 0. El costo de cada enlace está en los dos extremos. LDP usa la loopback como dirección de transporte y solo habla por interfaces de núcleo.
-- **VRF.** PE1 y PE2 crean `CUST` (tabla 100) y `CUST_B` (tabla 200). La estática de cada LAN vive en la VRF del cliente. RT `65000:100` para A y `65000:200` para B. El RD de A es `65000:1` en los dos PE. El de B es `65000:201` en PE1 y `65000:202` en PE2.
+- **VRF y eBGP.** PE1 y PE2 crean `CUST` (tabla 100) y `CUST_B` (tabla 200). Cada CE anuncia por eBGP solo el prefijo contratado. RT `65000:100` para A y `65000:200` para B. El RD de A es `65000:1` en los dos PE. El de B es `65000:201` en PE1 y `65000:202` en PE2. El camino principal del núcleo lleva BFD (`ip ospf bfd`).
 - **Aplicación.** `srv-a` y `srv-b` ejecutan [server.py](apps/pedidos/server.py) en el puerto 8080. La variable `EMPRESA` vale `A` o `B`. Cada uno tiene su SQLite en `/tmp`. [cliente.py](apps/pedidos/cliente.py) abre el socket desde `10.10.10.10`.
 
 Las imágenes usan el tag `latest` en FRR y `3.12-alpine` en las terminales. Anota la versión efectiva con `sudo docker exec clab-mpls-empresa-p vtysh -c 'show version'`.
@@ -46,7 +46,11 @@ sudo containerlab deploy -t mpls-empresa.clab.yml
 sudo containerlab inspect -t mpls-empresa.clab.yml
 ```
 
-**Verificación.** Doce nodos en `running`. En los routers el proceso principal es `sleep`: FRR arranca al final de la preparación, cuando las VRF y los sysctl MPLS ya existen. OSPF, LDP y BGP necesitan unos segundos más para llegar a `Full` y `Established`.
+**Verificación.** Doce nodos en `running`. En los routers el proceso principal es `sleep`: FRR arranca al final de la preparación, cuando las VRF y los sysctl MPLS ya existen. Si `vtysh` no conecta, el propio arranque vuelve a lanzar `frrinit.sh start`. OSPF, LDP y BGP necesitan unos segundos más para llegar a `Full` y `Established`.
+
+```bash
+bash scripts/asegurar-frr.sh
+```
 
 Para ver el dibujo dentro de la VM:
 
@@ -105,10 +109,10 @@ sudo docker exec clab-mpls-empresa-pe2 vtysh -c 'show ip route vrf CUST_B'
 
 | Router y VRF | Tiene que aparecer | No tiene que aparecer |
 | --- | --- | --- |
-| PE1 `CUST` | `10.10.10.0/24` estática por `192.168.1.1`; `10.20.20.0/24` BGP | `10.202.20.10/32` y `192.168.11.0/31` |
-| PE1 `CUST_B` | `10.10.10.0/24` estática por `192.168.11.1`; `10.20.20.0/24` y `10.202.20.10/32` BGP | `192.168.1.0/31` |
-| PE2 `CUST` | `10.20.20.0/24` estática por `192.168.2.1`; `10.10.10.0/24` BGP | `10.202.20.10/32` |
-| PE2 `CUST_B` | `10.20.20.0/24` y `10.202.20.10/32` estáticas; `10.10.10.0/24` BGP | la estática de A |
+| PE1 `CUST` | `10.10.10.0/24` eBGP por `192.168.1.1`; `10.20.20.0/24` BGP | `10.202.20.10/32` y `192.168.11.0/31` |
+| PE1 `CUST_B` | `10.10.10.0/24` eBGP por `192.168.11.1`; `10.20.20.0/24` y `10.202.20.10/32` BGP | `192.168.1.0/31` |
+| PE2 `CUST` | `10.20.20.0/24` eBGP por `192.168.2.1`; `10.10.10.0/24` BGP | `10.202.20.10/32` |
+| PE2 `CUST_B` | `10.20.20.0/24` y `10.202.20.10/32` eBGP; `10.10.10.0/24` BGP | `192.168.2.0/31` |
 
 La sesión que transporta esas rutas:
 
@@ -250,7 +254,7 @@ El mismo par de comandos `ip link set ... down` y, al terminar, `up`. Después d
 | Síntoma | Primera comprobación |
 | --- | --- |
 | Falta un vecino OSPF | `show ip ospf neighbor` en los dos extremos de ese enlace y `ip addr show` de la interfaz. Un `ip link set down` de la sección 5 dejado activo explica el síntoma |
-| `vtysh` no conecta con ningún demonio, o `show daemons` no lista `ospfd` | La VM se quedó corta de memoria y `watchfrr` abandonó el arranque. `free -h` tiene que dejar RAM disponible; con unos 2 GiB los doce nodos ya paginan. Vuelve a arrancar ese router: `sudo docker exec clab-mpls-empresa-<nodo> /usr/lib/frr/frrinit.sh start`. Los archivos `daemons` esperan 120 s antes de matar un reinicio. |
+| `vtysh` no conecta con ningún demonio, o `show daemons` no lista `ospfd` ni `bgpd` | La VM se quedó corta de memoria y `watchfrr` abandonó el arranque. `free -h` tiene que dejar RAM disponible; con unos 2 GiB los doce nodos ya paginan. `bash scripts/asegurar-frr.sh` vuelve a ejecutar `/usr/lib/frr/frrinit.sh start` en el nodo que no responde. Los archivos `daemons` esperan 120 s antes de matar un reinicio. |
 | LDP no está `OPERATIONAL` o usa la IP del `/31` | `show mpls ldp neighbor` y `show running-config`. La transporte tiene que ser `10.255.255.x` |
 | La salud de A falla y la de B responde | Revisa `show ip route vrf CUST` y `show ip route vrf CUST_B` por separado. Una ruta en la VRF equivocada mezcla empresas |
 | El alta de B devuelve `"empresa": "A"` | El paquete llegó al servidor de A. Revisa el RT y que `pc-b` sale por `ce-b1`, no por la LAN de A |
@@ -307,3 +311,82 @@ sudo docker exec clab-mpls-empresa-pc-a python3 /opt/pedidos/cliente.py salud
 ```
 
 **Cierre.** Muestra el `201` de cada empresa, el `sin respuesta` de A contra `10.202.20.10` junto al `200` de B, y la ruta de métrica 70. Restaura `eth3` de `p` y `eth1` de `p2` antes de terminar, y comprueba que la métrica vuelve a 30.
+
+## 8. eBGP y el rechazo de 10.99.99.0/24
+
+Las cuatro sesiones tienen que estar `Established`. En la tabla no aparecen los `/31` de acceso.
+
+```bash
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show bgp vrf CUST summary'
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show bgp vrf CUST_B summary'
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show ip route vrf CUST'
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show ip route vrf CUST_B'
+sudo docker exec clab-mpls-empresa-ce1 vtysh -c 'show bgp ipv4 unicast'
+```
+
+**Resultado.** `192.168.1.1` y `192.168.11.1` en `Established`. `CUST` tiene `10.10.10.0/24` y `10.20.20.0/24`. `CUST_B` añade `10.202.20.10/32`. `ce1` anuncia `10.10.10.0/24` y aprende solo `10.20.20.0/24`.
+
+Para el rechazo, abre un hueco temporal en el CE y ofrece un prefijo que el PE no contrató. El filtro de salida del PE no cambia.
+
+```bash
+sudo docker exec clab-mpls-empresa-ce1 vtysh \
+  -c 'configure terminal' \
+  -c 'ip route 10.99.99.0/24 Null0' \
+  -c 'ip prefix-list HACIA-PE seq 20 permit 10.99.99.0/24' \
+  -c 'router bgp 65101' \
+  -c 'address-family ipv4 unicast' \
+  -c 'network 10.99.99.0/24' \
+  -c 'end'
+
+sudo docker exec clab-mpls-empresa-ce1 vtysh -c 'show bgp ipv4 unicast neighbors 192.168.1.0 advertised-routes'
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show bgp vrf CUST ipv4 unicast 10.99.99.0/24'
+
+sudo docker exec clab-mpls-empresa-ce1 vtysh \
+  -c 'configure terminal' \
+  -c 'router bgp 65101' \
+  -c 'address-family ipv4 unicast' \
+  -c 'no network 10.99.99.0/24' \
+  -c 'exit-address-family' \
+  -c 'exit' \
+  -c 'no ip prefix-list HACIA-PE seq 20 permit 10.99.99.0/24' \
+  -c 'no ip route 10.99.99.0/24 Null0' \
+  -c 'end'
+```
+
+**Resultado.** `advertised-routes` de `ce1` lista `10.99.99.0/24`. En `pe1` el prefijo no está en la VRF: el `route-map` de entrada solo acepta `10.10.10.0/24` con máscara exacta. Al terminar, quita la línea 20. Si se queda, el CE volvería a ofrecer una red que no existe.
+
+## 9. Ensayo de BFD
+
+BFD está en el camino principal: `pe1 eth2`, `p eth1`, `p eth3`, `p2 eth1`, `p2 eth2` y `pe2 eth3`. Los enlaces de respaldo no lo usan.
+
+```bash
+sudo docker exec clab-mpls-empresa-p vtysh -c 'show bfd peers'
+```
+
+**Resultado.** Los pares de `eth1` y `eth3` están `up`.
+
+El script aplica pérdida del 100 % en los dos sentidos de `p eth3`–`p2 eth1` sin apagar la interfaz. Mide cuánto tarda PE1 en dejar de usar `10.0.12.1` y cuánto tarda `/salud` de `pc-a` y `pc-b`. Compara OSPF solo con OSPF+BFD. Por defecto hace cinco repeticiones. Al salir restaura `netem` y deja BFD activo.
+
+```bash
+bash scripts/ensayo-bfd.sh
+```
+
+Una pasada, para comprobar el método sin repetir cinco veces:
+
+```bash
+REPETICIONES=1 bash scripts/ensayo-bfd.sh
+```
+
+A mano, el mismo corte:
+
+```bash
+sudo containerlab tools netem set -t mpls-empresa.clab.yml -n p -i eth3 --loss 100
+sudo containerlab tools netem set -t mpls-empresa.clab.yml -n p2 -i eth1 --loss 100
+sudo docker exec clab-mpls-empresa-pe1 vtysh -c 'show ip route 10.255.255.3/32'
+sudo containerlab tools netem reset -t mpls-empresa.clab.yml -n p -i eth3
+sudo containerlab tools netem reset -t mpls-empresa.clab.yml -n p2 -i eth1
+```
+
+**Resultado.** Con la pérdida puesta, el siguiente salto deja de ser `10.0.12.1` y pasa a `10.0.14.1`, métrica 70. Con BFD el cambio llega en cerca de un segundo. Sin BFD espera el dead interval de OSPF, unos 30–40 segundos. Después del `reset`, la métrica vuelve a 30.
+
+Containerlab 0.82 imprime `extractXStats(): unsupported kind: netem` al aplicar la pérdida. La disciplina queda instalada igual: `tc qdisc show dev eth3` dentro de `p` muestra `loss 100%`. El `reset` la retira.

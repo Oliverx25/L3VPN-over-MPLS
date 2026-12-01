@@ -2,7 +2,7 @@
 
 Un operador con dos puntos de presencia transporta a dos empresas. Cada empresa tiene una sucursal y un centro de datos. Las dos usan las mismas direcciones de LAN. Durante la exposición se puede cortar un enlace del camino principal y mostrar que el pedido sigue llegando por el respaldo.
 
-Este directorio es la variante desplegable de [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md). Cubre las fases 1 a 3 de ese plan: LAN reales, dos VRF y un segundo P. La referencia de cinco nodos sigue en [MPLS-CORP](../MPLS-CORP/README.md). Los comandos y el resultado de cada prueba están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md).
+Este directorio es la variante desplegable de [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md). Cubre las fases 1 a 5: LAN reales, dos VRF, un segundo P, eBGP con filtro de prefijos y BFD en el camino principal. La referencia de cinco nodos sigue en [MPLS-CORP](../MPLS-CORP/README.md). Los comandos y el resultado de cada prueba están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md).
 
 ## Qué demuestra
 
@@ -41,8 +41,8 @@ El costo es OSPF, configurado en los dos extremos del enlace. Con todos los enla
 | --- | --- | --- |
 | `pc-a`, `pc-b` | `python:3.12-alpine` | Caja de la sucursal. Origen `10.10.10.10` |
 | `srv-a`, `srv-b` | `python:3.12-alpine` | Servidor del centro de datos. Escucha en `10.20.20.10:8080` |
-| `ce1`, `ce2` | `alpine:latest` | CE de la empresa A. Reenvían IP |
-| `ce-b1`, `ce-b2` | `alpine:latest` | CE de la empresa B |
+| `ce1`, `ce2` | `frrouting/frr:latest` | CE de la empresa A. eBGP, AS 65101 y 65102 |
+| `ce-b1`, `ce-b2` | `frrouting/frr:latest` | CE de la empresa B. eBGP, AS 65201 y 65202 |
 | `pe1`, `pe2` | `frrouting/frr:latest` | PE. Dos VRF cada uno |
 | `p`, `p2` | `frrouting/frr:latest` | P1 y P2. OSPF y LDP, sin BGP |
 
@@ -88,11 +88,14 @@ Los CE, los PE y la última milla de cada sede siguen teniendo un solo enlace. L
 | Archivo | Qué aporta |
 | --- | --- |
 | [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml) | Doce nodos, enlaces, VRF, sysctl MPLS y el arranque de la API |
-| [`configs/pe1/frr.conf`](configs/pe1/frr.conf) | OSPF con costos, LDP en `eth2` y `eth3`, estáticas de A y B, VPNv4 |
-| [`configs/pe2/frr.conf`](configs/pe2/frr.conf) | El otro extremo, más el `/32` exclusivo de B |
-| [`configs/p/frr.conf`](configs/p/frr.conf) | P1. OSPF y LDP en los tres enlaces de núcleo |
-| [`configs/p2/frr.conf`](configs/p2/frr.conf) | P2. Sin BGP |
-| `configs/*/daemons` | `ospfd` y `ldpd` en los cuatro routers; `bgpd` solo en los PE |
+| [`configs/pe1/frr.conf`](configs/pe1/frr.conf) | OSPF con costos, LDP, BFD en `eth2`, eBGP por VRF y VPNv4 |
+| [`configs/pe2/frr.conf`](configs/pe2/frr.conf) | El otro extremo. Acepta el `/32` exclusivo de B |
+| [`configs/p/frr.conf`](configs/p/frr.conf) | P1. OSPF, LDP y BFD en el camino principal |
+| [`configs/p2/frr.conf`](configs/p2/frr.conf) | P2. Sin BGP. BFD en `eth1` y `eth2` |
+| `configs/ce1/`, `configs/ce2/`, `configs/ce-b1/`, `configs/ce-b2/` | eBGP del cliente. Cada CE anuncia solo su prefijo |
+| `configs/*/daemons` | En el núcleo: `ospfd`, `ldpd`, `bfdd` y `bgpd` en los PE. En los CE, solo `bgpd` |
+| [`scripts/asegurar-frr.sh`](scripts/asegurar-frr.sh) | Vuelve a arrancar FRR si `vtysh` no conecta |
+| [`scripts/ensayo-bfd.sh`](scripts/ensayo-bfd.sh) | Compara OSPF solo con OSPF+BFD usando `netem` |
 | [`apps/pedidos/server.py`](apps/pedidos/server.py) | `GET /salud`, `POST /pedidos`, `GET /pedidos/{folio}`. SQLite e idempotencia |
 | [`apps/pedidos/cliente.py`](apps/pedidos/cliente.py) | Cliente que fija el origen en `10.10.10.10` |
 | [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Despliegue y pruebas |
@@ -115,6 +118,6 @@ El primer hito de aplicación es un alta desde `pc-a` que el servidor registra c
 sudo containerlab destroy -t mpls-empresa.clab.yml --cleanup
 ```
 
-## Qué todavía no está en este despliegue
+## Acceso y detección
 
-El acceso CE–PE sigue siendo estático, como en MPLS-CORP. La fase 4 del plan lo cambia por eBGP con filtro de prefijos. La fase 5 elige un experimento, BFD o QoS, y tampoco está configurada. Conviene cerrar las pruebas de la guía antes de sustituir las estáticas: una ruta estática que se quede escondida puede hacer parecer que BGP ya transporta la LAN.
+Cada CE habla eBGP dentro de la VRF de su empresa y un `route-map` deja pasar solo el prefijo contratado. Los `/31` de acceso no se exportan. BFD está en los tres enlaces del camino principal para que una pérdida total se note antes del dead interval de OSPF. El ensayo está en la sección 9 de la guía.

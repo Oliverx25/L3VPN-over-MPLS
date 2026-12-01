@@ -1,6 +1,6 @@
 # Plan de evolución de la L3VPN MPLS empresarial
 
-Este archivo es el diseño. La topología que ya se puede desplegar cubre las fases 1 a 3 y vive en esta misma carpeta: [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml), `configs/` y `apps/pedidos/`. La ejecución y los resultados esperados están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md). Las fases 4 (eBGP) y 5 (BFD o QoS) siguen siendo el trabajo siguiente: no están en el YAML.
+Este archivo es el diseño. La topología desplegable cubre las fases 1 a 5 y vive en esta misma carpeta: [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml), `configs/` y `apps/pedidos/`. La fase 5 usa detección con BFD. La ejecución y los resultados esperados están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md).
 
 ## La demostración que se quiere construir
 

@@ -36,7 +36,9 @@ class ManejadorOrigen(urllib.request.HTTPHandler):
         return self.do_open(ConexionOrigen, req)
 
 
-def llamar(ruta: str, datos: dict | None = None, clave: str | None = None, timeout: float = 4) -> int:
+def llamar(ruta: str, datos: dict | None = None, clave: str | None = None, timeout: float | None = None) -> int:
+    if timeout is None:
+        timeout = float(os.environ.get("TIMEOUT", "4"))
     url = f"http://{DESTINO}:{PUERTO}{ruta}"
     cuerpo = None if datos is None else json.dumps(datos).encode()
     metodo = "GET" if datos is None else "POST"

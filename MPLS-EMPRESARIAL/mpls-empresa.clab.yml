@@ -12,6 +12,7 @@ topology:
       binds:
         - ./configs/pe1/daemons:/etc/frr/daemons
         - ./configs/pe1/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -36,6 +37,7 @@ topology:
         - ip address replace 192.168.1.0/31 dev eth1
         - ip address replace 192.168.11.0/31 dev eth4
         - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     pe2:
       kind: linux
       image: frrouting/frr:latest
@@ -44,6 +46,7 @@ topology:
       binds:
         - ./configs/pe2/daemons:/etc/frr/daemons
         - ./configs/pe2/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -68,6 +71,7 @@ topology:
         - ip address replace 192.168.2.0/31 dev eth2
         - ip address replace 192.168.12.0/31 dev eth4
         - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     p:
       kind: linux
       image: frrouting/frr:latest
@@ -76,6 +80,7 @@ topology:
       binds:
         - ./configs/p/daemons:/etc/frr/daemons
         - ./configs/p/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -92,6 +97,7 @@ topology:
         - sysctl -w net.mpls.conf.eth2.input=1
         - sysctl -w net.mpls.conf.eth3.input=1
         - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     p2:
       kind: linux
       image: frrouting/frr:latest
@@ -100,6 +106,7 @@ topology:
       binds:
         - ./configs/p2/daemons:/etc/frr/daemons
         - ./configs/p2/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -116,9 +123,16 @@ topology:
         - sysctl -w net.mpls.conf.eth2.input=1
         - sysctl -w net.mpls.conf.eth3.input=1
         - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     ce1:
       kind: linux
-      image: alpine:latest
+      image: frrouting/frr:latest
+      entrypoint: /bin/sleep
+      cmd: infinity
+      binds:
+        - ./configs/ce1/daemons:/etc/frr/daemons
+        - ./configs/ce1/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -126,13 +140,17 @@ topology:
       exec:
         - sysctl -w net.ipv4.conf.eth1.rp_filter=0
         - sysctl -w net.ipv4.conf.eth2.rp_filter=0
-        - ip address replace 192.168.1.1/31 dev eth1
-        - ip address replace 10.10.10.1/24 dev eth2
-        - ip route replace 10.20.20.0/24 via 192.168.1.0 dev eth1
-        - ip route replace 10.202.20.10/32 via 192.168.1.0 dev eth1
+        - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     ce2:
       kind: linux
-      image: alpine:latest
+      image: frrouting/frr:latest
+      entrypoint: /bin/sleep
+      cmd: infinity
+      binds:
+        - ./configs/ce2/daemons:/etc/frr/daemons
+        - ./configs/ce2/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -140,12 +158,17 @@ topology:
       exec:
         - sysctl -w net.ipv4.conf.eth1.rp_filter=0
         - sysctl -w net.ipv4.conf.eth2.rp_filter=0
-        - ip address replace 192.168.2.1/31 dev eth1
-        - ip address replace 10.20.20.1/24 dev eth2
-        - ip route replace 10.10.10.0/24 via 192.168.2.0 dev eth1
+        - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     ce-b1:
       kind: linux
-      image: alpine:latest
+      image: frrouting/frr:latest
+      entrypoint: /bin/sleep
+      cmd: infinity
+      binds:
+        - ./configs/ce-b1/daemons:/etc/frr/daemons
+        - ./configs/ce-b1/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -153,13 +176,17 @@ topology:
       exec:
         - sysctl -w net.ipv4.conf.eth1.rp_filter=0
         - sysctl -w net.ipv4.conf.eth2.rp_filter=0
-        - ip address replace 192.168.11.1/31 dev eth1
-        - ip address replace 10.10.10.1/24 dev eth2
-        - ip route replace 10.20.20.0/24 via 192.168.11.0 dev eth1
-        - ip route replace 10.202.20.10/32 via 192.168.11.0 dev eth1
+        - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     ce-b2:
       kind: linux
-      image: alpine:latest
+      image: frrouting/frr:latest
+      entrypoint: /bin/sleep
+      cmd: infinity
+      binds:
+        - ./configs/ce-b2/daemons:/etc/frr/daemons
+        - ./configs/ce-b2/frr.conf:/etc/frr/frr.conf
+        - ./scripts/esperar-frr.sh:/usr/local/bin/esperar-frr.sh:ro
       sysctls:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
@@ -167,10 +194,8 @@ topology:
       exec:
         - sysctl -w net.ipv4.conf.eth1.rp_filter=0
         - sysctl -w net.ipv4.conf.eth2.rp_filter=0
-        - ip address replace 192.168.12.1/31 dev eth1
-        - ip address replace 10.20.20.1/24 dev eth2
-        - ip route replace 10.10.10.0/24 via 192.168.12.0 dev eth1
-        - ip route replace 10.202.20.10/32 via 10.20.20.10 dev eth2
+        - /usr/lib/frr/frrinit.sh start
+        - sh /usr/local/bin/esperar-frr.sh
     pc-a:
       kind: linux
       image: python:3.12-alpine

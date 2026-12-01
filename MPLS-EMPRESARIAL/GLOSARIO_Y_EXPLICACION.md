@@ -2,6 +2,8 @@
 
 Una PC de sucursal crea un pedido en su centro de datos. Otra empresa usa exactamente las mismas IP. ¿Cómo consigue el proveedor que cada pedido llegue a su propio servidor y qué cambia si cae un enlace?
 
+Las fases 4 y 5 ya están en el laboratorio: los CE son FRR con eBGP y el camino principal usa BFD. Parte de la lectura línea por línea de más abajo describe el diseño anterior, con CE Alpine y estáticas dentro de la VRF.
+
 **Ruta de lectura.** Para una primera explicación lee [los fundamentos](#1-leer-una-red-por-primera-vez), [los protocolos](#2-qué-protocolos-preparan-el-viaje) y [los bytes](#3-anatomía-de-una-trama-byte-por-byte). Continúa con el recorrido específico de la sección 4. Usa el [glosario](#5-glosario-de-consulta) mientras lees. En la [lectura de archivos](#6-lectura-de-los-archivos) cada número corresponde a la línea del original en esta carpeta. La [guía de ejecución](GUIA_EJECUCION_Y_PRUEBAS.md) contiene el procedimiento para reproducir los ejercicios.
 
 ## 1. Leer una red por primera vez
