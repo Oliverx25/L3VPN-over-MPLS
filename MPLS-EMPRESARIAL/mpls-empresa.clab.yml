@@ -28,8 +28,10 @@ topology:
         - sysctl -w net.mpls.conf.lo.input=1
         - sysctl -w net.mpls.conf.eth2.input=1
         - sysctl -w net.mpls.conf.eth3.input=1
-        - sh -ec 'ip link show dev CUST >/dev/null 2>&1 || ip link add CUST type vrf table 100'
-        - sh -ec 'ip link show dev CUST_B >/dev/null 2>&1 || ip link add CUST_B type vrf table 200'
+        - sh -ec 'ip link show dev CUST >/dev/null 2>&1 || ip link add CUST type
+          vrf table 100'
+        - sh -ec 'ip link show dev CUST_B >/dev/null 2>&1 || ip link add CUST_B
+          type vrf table 200'
         - ip link set dev CUST up
         - ip link set dev CUST_B up
         - ip link set dev eth1 master CUST
@@ -62,8 +64,10 @@ topology:
         - sysctl -w net.mpls.conf.lo.input=1
         - sysctl -w net.mpls.conf.eth1.input=1
         - sysctl -w net.mpls.conf.eth3.input=1
-        - sh -ec 'ip link show dev CUST >/dev/null 2>&1 || ip link add CUST type vrf table 100'
-        - sh -ec 'ip link show dev CUST_B >/dev/null 2>&1 || ip link add CUST_B type vrf table 200'
+        - sh -ec 'ip link show dev CUST >/dev/null 2>&1 || ip link add CUST type
+          vrf table 100'
+        - sh -ec 'ip link show dev CUST_B >/dev/null 2>&1 || ip link add CUST_B
+          type vrf table 200'
         - ip link set dev CUST up
         - ip link set dev CUST_B up
         - ip link set dev eth2 master CUST
@@ -247,16 +251,16 @@ topology:
         - sh -c 'nohup python3 /opt/pedidos/server.py >/tmp/pedidos.log 2>&1 &'
 
   links:
-    - endpoints: ["pc-a:eth1", "ce1:eth2"]
-    - endpoints: ["ce1:eth1", "pe1:eth1"]
-    - endpoints: ["pe1:eth2", "p:eth1"]
-    - endpoints: ["pe1:eth3", "p2:eth3"]
-    - endpoints: ["p:eth3", "p2:eth1"]
-    - endpoints: ["p:eth2", "pe2:eth1"]
-    - endpoints: ["p2:eth2", "pe2:eth3"]
-    - endpoints: ["pe2:eth2", "ce2:eth1"]
-    - endpoints: ["ce2:eth2", "srv-a:eth1"]
-    - endpoints: ["pc-b:eth1", "ce-b1:eth2"]
-    - endpoints: ["ce-b1:eth1", "pe1:eth4"]
-    - endpoints: ["pe2:eth4", "ce-b2:eth1"]
-    - endpoints: ["ce-b2:eth2", "srv-b:eth1"]
+    - endpoints: [ "pc-a:eth1", "ce1:eth2" ]
+    - endpoints: [ "ce1:eth1", "pe1:eth1" ]
+    - endpoints: [ "pe1:eth2", "p:eth1" ]
+    - endpoints: [ "pe1:eth3", "p2:eth3" ]
+    - endpoints: [ "p:eth3", "p2:eth1" ]
+    - endpoints: [ "p:eth2", "pe2:eth1" ]
+    - endpoints: [ "p2:eth2", "pe2:eth3" ]
+    - endpoints: [ "pe2:eth2", "ce2:eth1" ]
+    - endpoints: [ "ce2:eth2", "srv-a:eth1" ]
+    - endpoints: [ "pc-b:eth1", "ce-b1:eth2" ]
+    - endpoints: [ "ce-b1:eth1", "pe1:eth4" ]
+    - endpoints: [ "pe2:eth4", "ce-b2:eth1" ]
+    - endpoints: [ "ce-b2:eth2", "srv-b:eth1" ]

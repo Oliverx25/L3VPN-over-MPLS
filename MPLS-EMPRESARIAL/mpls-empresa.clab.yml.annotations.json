@@ -510,7 +510,8 @@
       "position": {
         "x": 60,
         "y": 120
-      }
+      },
+      "icon": "client"
     },
     {
       "id": "srv-a",
