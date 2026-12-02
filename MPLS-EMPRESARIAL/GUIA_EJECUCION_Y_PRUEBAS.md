@@ -410,9 +410,44 @@ docker compose -f observabilidad/compose.yml up -d
 ssh -L 3000:127.0.0.1:3000 oliverx25@10.10.20.115
 ```
 
-La página de inicio es «Operación de la L3VPN empresarial». No pide contraseña. La vista inicial son los últimos 15 minutos y se actualiza sola cada 15 s.
+La página de inicio es «Operación de la L3VPN empresarial». No pide contraseña. La vista inicial son los últimos 15 minutos y se actualiza sola cada 15 s. El tema es oscuro. Lo fija `GF_USERS_DEFAULT_THEME` en `observabilidad/compose.yml`; esta instalación no guarda otra preferencia de tema. Si la página sigue en claro, recrea el contenedor de Grafana y recarga el navegador.
 
-**Parar solo la recolección**, con Grafana y Prometheus todavía abiertos. A los 50 s las tarjetas pasan a «Sin datos». No es inmediato: una muestra atrasada no debe verse como el colector caído.
+**Aplicar un cambio del tablero.** El generador escribe los tres JSON. Compose recrea el colector si cambiaron los montajes de `/proc` y Grafana si cambió el tema. No reinicia los doce nodos. En 1366×768 cierra el menú lateral: las dos sondas, el camino y la cronología quedan en la primera pantalla. Un clic en OSPF, LDP, VPNv4 o eBGP abre el detalle de ese protocolo y conserva el intervalo. «Volver a Operación» regresa.
+
+```bash
+cd /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL
+python3 observabilidad/grafana/construir_dashboard.py
+docker compose -f observabilidad/compose.yml up -d
+docker restart mpls-observabilidad-colector-1
+```
+
+El `restart` del colector hace falta cuando cambió `colector.py`. El `up -d` hace falta cuando cambió `compose.yml`.
+
+**Exposición de tres minutos.** Menú cerrado, últimos 15 minutos. El corte es el de la sección 9. El aviso `extractXStats(): unsupported kind: netem` no significa que la pérdida haya fallado. Al terminar, el `reset` tiene que haberse ejecutado. `scripts/ensayo-bfd.sh` sigue siendo la medida fina de convergencia; el tablero muestrea cada 15 s.
+
+1. Normal, unos 40 s. Sucursal A y sucursal B en Disponible, con milisegundos y «Al menos». Camino Principal, PE1 → P1 → P2 → PE2, costo 30, salto `10.0.12.1`, `eth2`. OSPF 10 de 10, LDP 10 de 10, VPNv4 1 de 1, eBGP 4 de 4, y «a revisar» en 0. La cronología sigue en Disponible, Disponible, Establecido y Principal. Abajo, PE1—P1, P1—P2 y P2—PE2 dicen «en el camino». PE1—P2 y P1—PE2 dicen «disponible» y «fuera del camino».
+
+2. Un clic en OSPF abre las diez filas, con router, vecino, interfaz, Full y el tiempo nativo. «Volver a Operación» regresa con el mismo intervalo.
+
+3. Corte. Las dos sondas pueden seguir en Disponible.
+
+```bash
+containerlab tools netem set -t mpls-empresa.clab.yml -n p -i eth3 --loss 100
+containerlab tools netem set -t mpls-empresa.clab.yml -n p2 -i eth1 --loss 100
+```
+
+Con BFD, en unos segundos la tarjeta pasa a Respaldo, PE1 → P2 → PE2, costo 70, salto `10.0.14.1`, `eth3`. En la cronología las sondas siguen en Disponible si el servicio no se perdió, el BFD pasa a Caído y el camino a Respaldo. En el detalle, las filas que pasan a «Vecino ausente» son el OSPF de P1 hacia P2 por `eth3`, el OSPF de P2 hacia P1 por `eth1`, y el BFD de esos dos extremos. El denominador sigue en 10 y en 6: «a revisar» sube, no aparece un 8 de 8. En un corte de unos veinte segundos la sesión LDP puede seguir OPERATIONAL: es el temporizador de la sesión, no el cable. El mapa marca P1—P2 como caído y PE1—P2 como el camino, aunque ese enlace ya estaba disponible. La ruta `10.20.20.0/24` de CUST y de CUST_B cambia el salto a `10.0.14.1` y `eth3`. Las etiquetas son las que FRR entregue en esa muestra.
+
+4. Recuperación.
+
+```bash
+containerlab tools netem reset -t mpls-empresa.clab.yml -n p -i eth3
+containerlab tools netem reset -t mpls-empresa.clab.yml -n p2 -i eth1
+```
+
+Vuelve Principal, costo 30, BFD Establecido y las filas ausentes regresan a Full y up. Un hueco en la cronología es una muestra que no llegó.
+
+5. Pérdida de telemetría, si queda tiempo. No es inmediato: hasta los 50 s se sigue viendo la última muestra. Pasado ese plazo la portada, el mapa y la tabla pasan a «Sin datos». No es una sonda caída ni un vecino ausente.
 
 ```bash
 docker compose -f observabilidad/compose.yml stop colector

@@ -1,0 +1,654 @@
+{
+  "uid": "l3vpn-detalle",
+  "title": "Detalle de protocolos",
+  "description": "Filtro por protocolo, router y VRF. Las anomalías quedan arriba. OSPF y LDP se cuentan por extremo. BFD lista los vecinos configurados, también por extremo. La sesión LDP no es el estado físico del enlace.",
+  "tags": [
+    "l3vpn"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "liveNow": false,
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "1h"
+    ],
+    "hidden": false
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "protocolo",
+        "label": "Protocolo",
+        "type": "custom",
+        "query": "OSPF,LDP,VPNv4,eBGP,BFD",
+        "options": [
+          {
+            "selected": true,
+            "text": "Todos",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "OSPF",
+            "value": "OSPF"
+          },
+          {
+            "selected": false,
+            "text": "LDP",
+            "value": "LDP"
+          },
+          {
+            "selected": false,
+            "text": "VPNv4",
+            "value": "VPNv4"
+          },
+          {
+            "selected": false,
+            "text": "eBGP",
+            "value": "eBGP"
+          },
+          {
+            "selected": false,
+            "text": "BFD",
+            "value": "BFD"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "router",
+        "label": "Router",
+        "type": "custom",
+        "query": "PE1,PE2,P1,P2",
+        "options": [
+          {
+            "selected": true,
+            "text": "Todos",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "PE1",
+            "value": "PE1"
+          },
+          {
+            "selected": false,
+            "text": "PE2",
+            "value": "PE2"
+          },
+          {
+            "selected": false,
+            "text": "P1",
+            "value": "P1"
+          },
+          {
+            "selected": false,
+            "text": "P2",
+            "value": "P2"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "vrf",
+        "label": "VRF",
+        "type": "custom",
+        "query": "núcleo,vpn,CUST · empresa A,CUST_B · empresa B",
+        "options": [
+          {
+            "selected": true,
+            "text": "Todos",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "núcleo",
+            "value": "núcleo"
+          },
+          {
+            "selected": false,
+            "text": "vpn",
+            "value": "vpn"
+          },
+          {
+            "selected": false,
+            "text": "CUST · empresa A",
+            "value": "CUST · empresa A"
+          },
+          {
+            "selected": false,
+            "text": "CUST_B · empresa B",
+            "value": "CUST_B · empresa B"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Volver a Operación",
+      "type": "link",
+      "icon": "apps",
+      "tooltip": "Volver a Operación",
+      "url": "/d/l3vpn-operacion?${__url_time_range}",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Tiempo del filtro en el intervalo",
+      "description": "Suma el tiempo de las filas, no es el reloj de pared. Diez filas durante quince minutos son dos horas y media. Operativo es el valor 1. A revisar suma el valor 0 y el vecino ausente. Sin datos son los huecos de 15 s de esas filas. La cobertura es (operativo + a revisar) dividido por filas que aparecieron en el intervalo, por la duración del intervalo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Operativo",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 0)[$__range:15s])) or vector(0)) * 15) + ((sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 2)[$__range:15s])) or vector(0)) * 15)",
+          "legendFormat": "A revisar",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min((count(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) * $__range_s / 15) - (sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "dtdhms",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Vecinos y sesiones",
+      "description": "Una fila por observación. OSPF, LDP y BFD se listan desde los dos extremos. VPNv4 solo desde PE1. eBGP desde el PE, con el AS remoto y los prefijos recibidos. «Vecino ausente» es una consulta completa que ya no lista ese vecino. «Sin datos» es una consulta fallida o una muestra vencida. «En estado» es el temporizador nativo de FRR. «Observado desde» es el reloj de este proceso y vuelve a empezar si el colector se reinicia.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\"}\nand ignoring (protocolo, router, vecino, interfaz, vrf, estado, as_remoto, atencion, inventario, clave)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_sesion_segundos{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\"}\nand ignoring (protocolo, router, vrf, clave)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(l3vpn_sesion_observado_desde_seconds{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\"} * 1000)\nand ignoring (protocolo, router, vrf, clave)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_sesion_prefijos{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\"}\nand ignoring (protocolo, router, vrf, clave)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Atención",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "count"
+          ],
+          "countRows": true
+        },
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "clave",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "__name__": true,
+              "job": true,
+              "instance": true,
+              "clave": true,
+              "inventario": true,
+              "protocolo 2": true,
+              "protocolo 3": true,
+              "router 2": true,
+              "router 3": true,
+              "vrf 2": true,
+              "vrf 3": true,
+              "Value": true,
+              "Value #A": true
+            },
+            "renameByName": {
+              "protocolo": "Protocolo",
+              "protocolo 1": "Protocolo",
+              "router": "Router",
+              "router 1": "Router",
+              "vecino": "Vecino",
+              "interfaz": "Interfaz o VRF",
+              "vrf": "VRF",
+              "vrf 1": "VRF",
+              "estado": "Estado nativo",
+              "as_remoto": "AS remoto",
+              "atencion": "Atención",
+              "Value #B": "En estado",
+              "Value #C": "Observado desde",
+              "Value #D": "Prefijos",
+              "Value 1": "En estado",
+              "Value 2": "Observado desde",
+              "Value 3": "Prefijos"
+            },
+            "indexByName": {
+              "Atención": 0,
+              "Protocolo": 1,
+              "Router": 2,
+              "Vecino": 3,
+              "Interfaz o VRF": 4,
+              "VRF": 5,
+              "Estado nativo": 6,
+              "En estado": 7,
+              "Observado desde": 8,
+              "AS remoto": 9,
+              "Prefijos": 10
+            }
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Atención",
+                "Protocolo",
+                "Router",
+                "Vecino",
+                "Interfaz o VRF",
+                "VRF",
+                "Estado nativo",
+                "En estado",
+                "Observado desde",
+                "AS remoto",
+                "Prefijos"
+              ]
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—",
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado nativo"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ausente": {
+                        "text": "Vecino ausente",
+                        "color": "#c62828"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "sin datos": {
+                        "text": "Sin datos",
+                        "color": "#546e7a"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "Full": {
+                        "text": "Full",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "OPERATIONAL": {
+                        "text": "OPERATIONAL",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "Established": {
+                        "text": "Established",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "up": {
+                        "text": "up",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Atención"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "si": {
+                        "text": "revisar",
+                        "color": "#c62828"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "no": {
+                        "text": "en orden",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "En estado"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observado desde"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Prefijos"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

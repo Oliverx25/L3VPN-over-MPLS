@@ -1,7 +1,7 @@
 {
   "uid": "l3vpn-operacion",
   "title": "Operación de la L3VPN empresarial",
-  "description": "Tablero de operación del laboratorio. La topología sigue en TopoViewer y las capturas en Wireshark. Muestreo cada 15 s. Una muestra con más de 50 s deja de mostrarse.",
+  "description": "Primera pantalla: servicio de las dos empresas, camino de PE1 a PE2 y cronología. Un clic en un protocolo abre el vecino, la interfaz y el estado nativo. Muestreo del servicio cada 15 s. Una muestra con más de 50 s deja de mostrarse. La topología completa sigue en TopoViewer y los paquetes en Wireshark.",
   "tags": [
     "l3vpn"
   ],
@@ -22,7 +22,9 @@
       "15s",
       "30s",
       "1m",
-      "5m"
+      "5m",
+      "15m",
+      "1h"
     ],
     "hidden": false
   },
@@ -45,43 +47,45 @@
   "templating": {
     "list": []
   },
-  "links": [],
-  "panels": [
+  "links": [
     {
-      "id": 1,
-      "type": "text",
-      "title": "",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 2,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "transparent": true,
-      "options": {
-        "mode": "markdown",
-        "content": "Muestreo cada **15 s**. «Disponible» exige HTTP 200 y la empresa correcta. «Sin datos» significa que no llegó una muestra nueva: no es una caída del servicio. Ese cambio aparece a los 50 s, para no confundir un sondeo lento con el colector detenido. Un cambio no se puede fechar con más precisión que el intervalo."
-      }
+      "title": "Detalle de protocolos",
+      "type": "link",
+      "icon": "apps",
+      "tooltip": "Detalle de protocolos",
+      "url": "/d/l3vpn-detalle?${__url_time_range}",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false
     },
+    {
+      "title": "Recursos de la VM",
+      "type": "link",
+      "icon": "apps",
+      "tooltip": "Recursos de la VM",
+      "url": "/d/l3vpn-recursos",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false
+    }
+  ],
+  "panels": [
     {
       "id": 2,
       "type": "stat",
       "title": "Sucursal A",
-      "description": "Sonda independiente desde pc-a hacia 10.20.20.10/salud, por la LAN de la sucursal. Disponible solo con HTTP 200 y empresa A. Las dos empresas usan esa misma IP. La latencia solo aparece si hubo respuesta: un guion no es «Sin datos». Muestra cada 15 s; a los 50 s sin muestra nueva, el estado pasa a «Sin datos».",
+      "description": "Sonda de pc-a hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «Al menos» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 6,
+        "h": 4,
         "w": 7,
         "x": 0,
-        "y": 2
+        "y": 0
       },
       "transparent": false,
       "targets": [
@@ -122,8 +126,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)",
-          "legendFormat": "Muestra",
+          "expr": "(time() - l3vpn_servicio_observado_desde_seconds{empresa=\"A\"})\nand on(empresa)\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)",
+          "legendFormat": "Al menos",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -147,8 +151,8 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "titleSize": 14,
-          "valueSize": 28
+          "titleSize": 12,
+          "valueSize": 18
         }
       },
       "fieldConfig": {
@@ -241,11 +245,22 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "s"
+                "value": "dtdhms"
               },
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "—"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#546e7a"
+                }
               }
             ]
           }
@@ -256,16 +271,16 @@
       "id": 3,
       "type": "stat",
       "title": "Sucursal B",
-      "description": "Sonda independiente desde pc-b hacia 10.20.20.10/salud, por la LAN de la sucursal. Disponible solo con HTTP 200 y empresa B. Las dos empresas usan esa misma IP. La latencia solo aparece si hubo respuesta: un guion no es «Sin datos». Muestra cada 15 s; a los 50 s sin muestra nueva, el estado pasa a «Sin datos».",
+      "description": "Sonda de pc-b hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST_B. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «Al menos» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 6,
+        "h": 4,
         "w": 7,
         "x": 7,
-        "y": 2
+        "y": 0
       },
       "transparent": false,
       "targets": [
@@ -306,8 +321,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)",
-          "legendFormat": "Muestra",
+          "expr": "(time() - l3vpn_servicio_observado_desde_seconds{empresa=\"B\"})\nand on(empresa)\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)",
+          "legendFormat": "Al menos",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -331,8 +346,8 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "titleSize": 14,
-          "valueSize": 28
+          "titleSize": 12,
+          "valueSize": 18
         }
       },
       "fieldConfig": {
@@ -425,11 +440,22 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "s"
+                "value": "dtdhms"
               },
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "—"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#546e7a"
+                }
               }
             ]
           }
@@ -439,17 +465,17 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Camino de PE1 hacia PE2",
-      "description": "Ruta OSPF instalada en PE1 hacia 10.255.255.3/32, la loopback de PE2. Principal: métrica 30, salto 10.0.12.1, eth2 (PE1 hacia P1). Respaldo: métrica 70, salto 10.0.14.1, eth3 (PE1 hacia P2). Cualquier otra ruta instalada es «Otro camino», incluido el respaldo lejano de métrica 100 que también sale por eth2.",
+      "title": "Camino de PE1 a PE2",
+      "description": "Ruta OSPF instalada en PE1 hacia 10.255.255.3/32. Principal es PE1 → P1 → P2 → PE2, costo 30, salto 10.0.12.1, eth2. Respaldo es PE1 → P2 → PE2, costo 70, salto 10.0.14.1, eth3. Otro camino conserva el salto y la interfaz reales: el costo 100 también sale por eth2 y en ese caso el recorrido es PE1 → P1 → PE2. La interfaz sola no identifica el camino. Sin ruta no tiene costo. Sin datos es una muestra ausente, no una ruta retirada.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 6,
+        "h": 4,
+        "w": 10,
         "x": 14,
-        "y": 2
+        "y": 0
       },
       "transparent": false,
       "targets": [
@@ -461,7 +487,7 @@
           },
           "editorMode": "code",
           "expr": "l3vpn_camino_estado\nand ignoring (siguiente_salto, interfaz, extremo)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
-          "legendFormat": "{{siguiente_salto}} · {{interfaz}}",
+          "legendFormat": "{{extremo}} · {{siguiente_salto}} · {{interfaz}}",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -475,8 +501,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "l3vpn_camino_metrica\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
-          "legendFormat": "Métrica",
+          "expr": "(\n  l3vpn_camino_metrica\n  + on() group_left(siguiente_salto, interfaz)\n  (l3vpn_camino_estado * 0)\n)\nand ignoring (siguiente_salto, interfaz)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Costo · {{siguiente_salto}} · {{interfaz}}",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -490,8 +516,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
-          "legendFormat": "Muestra",
+          "expr": "(time() - l3vpn_camino_observado_desde_seconds)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Al menos",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -515,8 +541,8 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "titleSize": 14,
-          "valueSize": 28
+          "titleSize": 12,
+          "valueSize": 18
         }
       },
       "fieldConfig": {
@@ -581,6 +607,54 @@
           },
           {
             "matcher": {
+              "id": "byName",
+              "options": "P1 · 10.0.12.1 · eth2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1 → P1 → P2 → PE2"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P2 · 10.0.14.1 · eth3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1 → P2 → PE2"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "otro · 10.0.12.1 · eth2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1 → P1 → PE2"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ninguno · — · —"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "sin prefijo"
+              }
+            ]
+          },
+          {
+            "matcher": {
               "id": "byFrameRefID",
               "options": "B"
             },
@@ -610,11 +684,22 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "s"
+                "value": "dtdhms"
               },
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "—"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#546e7a"
+                }
               }
             ]
           }
@@ -624,17 +709,17 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Desde la muestra",
-      "description": "Segundos desde la última pasada del colector. Por debajo de 30 s la vista está al día. Si se pone ámbar, la muestra va atrasada. «Sin datos» quiere decir que Prometheus ya no tiene una muestra reciente: la recolección está parada o no alcanza a Prometheus.",
+      "title": "OSPF",
+      "description": "Operativas sobre 10. Cada adyacencia se cuenta una vez por extremo: PE1 ve a P1 y P2, PE2 ve a P1 y P2, P1 ve a PE1, PE2 y P2, P2 ve a PE1, PE2 y P1. «a revisar» suma las que no están en Full, las ausentes y las sin datos. Un vecino que deja de aparecer no reduce el denominador. Un clic abre el detalle de OSPF.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 4,
-        "x": 20,
-        "y": 2
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 4
       },
       "transparent": false,
       "targets": [
@@ -645,8 +730,23 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - l3vpn_collector_muestra_timestamp_seconds",
-          "legendFormat": "Antigüedad",
+          "expr": "(count((l3vpn_ospf_vecino{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "de 10",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((count((l3vpn_ospf_vecino{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ospf_vecino{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ospf_vecino{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "a revisar",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -663,15 +763,15 @@
           "values": false
         },
         "orientation": "horizontal",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "titleSize": 14,
-          "valueSize": 28
+          "titleSize": 13,
+          "valueSize": 22
         }
       },
       "fieldConfig": {
@@ -684,40 +784,482 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#2e7d32",
+                "color": "#546e7a",
                 "value": null
               },
               {
-                "color": "#f9a825",
-                "value": 30
+                "color": "#c62828",
+                "value": 0
               },
               {
-                "color": "#c62828",
-                "value": 50
+                "color": "#2e7d32",
+                "value": 10
               }
             ]
           },
           "mappings": [],
-          "unit": "s",
-          "decimals": 0
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Detalle de OSPF",
+              "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=OSPF&var-router=$__all&var-vrf=$__all&${__url_time_range}",
+              "targetBlank": false
+            }
+          ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#546e7a",
+                      "value": null
+                    },
+                    {
+                      "color": "#c62828",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": 6,
-      "type": "state-timeline",
-      "title": "Cuándo cambió el servicio, el BFD y el camino",
-      "description": "Las cuatro filas comparten este eje. El texto de la franja es el estado y el color es el mismo que en las tarjetas. Un hueco es una muestra que no llegó; una caída dice «Sin respuesta», «Caído» o «Sin ruta». La resolución es de 15 s.",
+      "id": 14,
+      "type": "stat",
+      "title": "LDP",
+      "description": "Operativas sobre 10, una sesión LDP por extremo. No es el estado del cable: eso está en el mapa, con el OSPF de los dos extremos. Un clic abre el detalle de LDP.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 6,
+        "h": 3,
+        "w": 6,
+        "x": 6,
+        "y": 4
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(count((l3vpn_ldp_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "de 10",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((count((l3vpn_ldp_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ldp_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ldp_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "a revisar",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 22
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              },
+              {
+                "color": "#c62828",
+                "value": 0
+              },
+              {
+                "color": "#2e7d32",
+                "value": 10
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Detalle de LDP",
+              "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=LDP&var-router=$__all&var-vrf=$__all&${__url_time_range}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#546e7a",
+                      "value": null
+                    },
+                    {
+                      "color": "#c62828",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "MP-BGP VPNv4",
+      "description": "Operativa sobre 1. La sesión MP-BGP VPNv4 se lee solo en PE1, hacia PE2. No se duplica en PE2. Un clic abre esa fila.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 12,
+        "y": 4
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "de 1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "a revisar",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 22
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              },
+              {
+                "color": "#c62828",
+                "value": 0
+              },
+              {
+                "color": "#2e7d32",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Detalle de VPNv4",
+              "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=VPNv4&var-router=$__all&var-vrf=$__all&${__url_time_range}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#546e7a",
+                      "value": null
+                    },
+                    {
+                      "color": "#c62828",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "eBGP de acceso",
+      "description": "Operativas sobre 4, leídas en el PE y no en el CE: sucursal y centro de A (CUST) y de B (CUST_B). Un clic abre el detalle de eBGP.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 18,
+        "y": 4
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(count((l3vpn_ebgp_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "de 4",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((count((l3vpn_ebgp_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ebgp_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ebgp_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
+          "legendFormat": "a revisar",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 22
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              },
+              {
+                "color": "#c62828",
+                "value": 0
+              },
+              {
+                "color": "#2e7d32",
+                "value": 4
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Detalle de eBGP",
+              "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=eBGP&var-router=$__all&var-vrf=$__all&${__url_time_range}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#546e7a",
+                      "value": null
+                    },
+                    {
+                      "color": "#c62828",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "state-timeline",
+      "title": "Servicio, BFD y camino",
+      "description": "Las cuatro filas comparten el eje. El texto y el color son los de las tarjetas: Disponible, Sin respuesta, Empresa incorrecta, Establecido, Caído, Principal, Respaldo, Otro camino y Sin ruta. Un cambio a Respaldo con las dos sondas en Disponible es un corte del enlace en el que el servicio siguió. Si una sonda falla en ese intervalo, su fila dice Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
         "w": 24,
         "x": 0,
-        "y": 8
+        "y": 7
       },
       "transparent": false,
       "targets": [
@@ -978,10 +1520,1350 @@
       }
     },
     {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Latencia de la sonda de salud",
-      "description": "Milisegundos de la sonda HTTP. El verde es la sucursal A y el naranja la sucursal B. Si falta el punto, esa sonda no obtuvo respuesta en ese intervalo de 15 s.",
+      "id": 20,
+      "type": "stat",
+      "title": "Sucursal A en el intervalo",
+      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 15
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Disponible",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 0)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Sin respuesta",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 2)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Empresa incorrecta",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "dtdhms",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Sucursal B en el intervalo",
+      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 15
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Disponible",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 0)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Sin respuesta",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 2)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Empresa incorrecta",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "dtdhms",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "BFD P1–P2 en el intervalo",
+      "description": "Solo la sesión 10.0.24.1 de P, interfaz eth3. El tiempo en estado de cada vecino BFD está en el detalle, con el uptime nativo de FRR. Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 15
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_bfd_estado == 1)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Establecido",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_bfd_estado == 0)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Caído",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_bfd_estado)[$__range:15s])) or vector(0)), 0) * 15",
+          "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "dtdhms",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Camino de PE1 en el intervalo",
+      "description": "Principal, respaldo, otro camino y sin ruta, más los huecos. Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 15
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_camino_estado == 1)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Principal",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_camino_estado == 2)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Respaldo",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_camino_estado == 3)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Otro camino",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time((l3vpn_camino_estado == 0)[$__range:15s])) or vector(0)) * 15",
+          "legendFormat": "Sin ruta",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_camino_estado)[$__range:15s])) or vector(0)), 0) * 15",
+          "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "dtdhms",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "PE1 — P1",
+      "description": "«disponible» exige Full en los dos extremos OSPF. «en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; respaldo usa PE1—P2 y P2—PE2; el costo 100 por eth2 usa PE1—P1 y P1—PE2. Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo. RX+TX suma las dos direcciones medidas solo en PE1.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 20
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=\"PE1 — P1\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=\"PE1 — P1\"}\nand ignoring (enlace)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Ruta de PE1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(l3vpn_enlace_bytes_total{enlace=\"PE1 → P1 (eth2 — eth1)\"}[1m])) * 8)\n* on() group_left()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "RX+TX",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "—"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "P1 — P2",
+      "description": "«disponible» exige Full en los dos extremos OSPF. «en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; respaldo usa PE1—P2 y P2—PE2; el costo 100 por eth2 usa PE1—P1 y P1—PE2. Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo. Este enlace no tiene contador de tráfico en el colector.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 5,
+        "y": 20
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=\"P1 — P2\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=\"P1 — P2\"}\nand ignoring (enlace)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Ruta de PE1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "P2 — PE2",
+      "description": "«disponible» exige Full en los dos extremos OSPF. «en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; respaldo usa PE1—P2 y P2—PE2; el costo 100 por eth2 usa PE1—P1 y P1—PE2. Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo. Este enlace no tiene contador de tráfico en el colector.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 10,
+        "y": 20
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=\"P2 — PE2\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=\"P2 — PE2\"}\nand ignoring (enlace)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Ruta de PE1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "PE1 — P2",
+      "description": "«disponible» exige Full en los dos extremos OSPF. «en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; respaldo usa PE1—P2 y P2—PE2; el costo 100 por eth2 usa PE1—P1 y P1—PE2. Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo. RX+TX suma las dos direcciones medidas solo en PE1.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 15,
+        "y": 20
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=\"PE1 — P2\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=\"PE1 — P2\"}\nand ignoring (enlace)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Ruta de PE1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(l3vpn_enlace_bytes_total{enlace=\"PE1 → P2 (eth3 — eth3)\"}[1m])) * 8)\n* on() group_left()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "RX+TX",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "—"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "P1 — PE2",
+      "description": "«disponible» exige Full en los dos extremos OSPF. «en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; respaldo usa PE1—P2 y P2—PE2; el costo 100 por eth2 usa PE1—P1 y P1—PE2. Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo. Este enlace no tiene contador de tráfico en el colector.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 20
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=\"P1 — PE2\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=\"P1 — PE2\"}\nand ignoring (enlace)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Ruta de PE1",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 40,
+      "type": "table",
+      "title": "Ruta 10.20.20.0/24 en PE1",
+      "description": "Comparación de la misma red en CUST y CUST_B. El salto y las etiquetas salen del JSON de FRR en cada muestra. Si hay dos etiquetas, la primera es de transporte y la última de VPN. Un valor de un ensayo anterior no se reutiliza cuando FRR no lo trae.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -990,7 +2872,157 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 24
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_vrf_ruta\nand ignoring (vrf, prefijo, siguiente_salto, interfaz, etiqueta_transporte, etiqueta_vpn, salto_bgp, estado)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "VRF",
+            "desc": false
+          }
+        ],
+        "footer": {
+          "show": false
+        },
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "job": true,
+              "instance": true,
+              "prefijo": true
+            },
+            "renameByName": {
+              "vrf": "VRF",
+              "siguiente_salto": "Siguiente salto",
+              "interfaz": "Interfaz",
+              "etiqueta_transporte": "Etiqueta de transporte",
+              "etiqueta_vpn": "Etiqueta VPN",
+              "salto_bgp": "Salto BGP",
+              "estado": "Estado"
+            },
+            "indexByName": {
+              "VRF": 0,
+              "Estado": 1,
+              "Siguiente salto": 2,
+              "Interfaz": 3,
+              "Etiqueta de transporte": 4,
+              "Etiqueta VPN": 5,
+              "Salto BGP": 6
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "custom": {
+            "align": "auto",
+            "filterable": false,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "instalada": {
+                        "text": "instalada",
+                        "color": "#2e7d32"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "ausente": {
+                        "text": "ausente",
+                        "color": "#c62828"
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "sin datos": {
+                        "text": "Sin datos",
+                        "color": "#546e7a"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Latencia HTTP",
+      "description": "Milisegundos de cada sonda, con la resolución de 15 s. Verde, sucursal A. Naranja, sucursal B. Un hueco es una sonda sin latencia: no se dibuja como 0 ms.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 34
       },
       "transparent": false,
       "targets": [
@@ -1044,6 +3076,7 @@
         "defaults": {
           "noValue": "Sin datos",
           "unit": "ms",
+          "min": 0,
           "color": {
             "mode": "palette-classic"
           },
@@ -1051,7 +3084,7 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 12,
+            "fillOpacity": 15,
             "gradientMode": "none",
             "spanNulls": false,
             "insertNulls": 20000,
@@ -1085,7 +3118,7 @@
               }
             ]
           },
-          "min": 0
+          "decimals": 0
         },
         "overrides": [
           {
@@ -1124,8 +3157,8 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Tráfico del enlace principal y del atajo",
-      "description": "PE1 → P1 (eth2 — eth1) es el enlace del camino principal. PE1 → P2 (eth3 — eth3) es el atajo hacia P2. Cada línea suma la entrada y la salida medidas en PE1 y las pasa a bit/s. Es una media de 1 minuto calculada con muestras de 15 s, no un valor instantáneo. El azul y el morado son los mismos del camino principal y del respaldo.",
+      "title": "Tráfico en PE1, RX y TX",
+      "description": "Media de un minuto, en bit/s, con muestras de 15 s. RX es lo que entra a PE1 por esa interfaz. TX es lo que sale. No están sumados. PE1→P1 es eth2–eth1. PE1→P2 es eth3–eth3. El otro extremo del enlace no se cuenta.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1134,7 +3167,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 40
       },
       "transparent": false,
       "targets": [
@@ -1145,8 +3178,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(\n  sum by (enlace) (rate(l3vpn_enlace_bytes_total[1m])) * 8\n)\n* on() group_left()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
-          "legendFormat": "{{enlace}}",
+          "expr": "(\n  sum by (enlace, sentido) (rate(l3vpn_enlace_bytes_total[1m])) * 8\n)\n* on() group_left()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "{{enlace}} {{sentido}}",
           "instant": false,
           "range": true,
           "interval": "15s",
@@ -1173,6 +3206,7 @@
         "defaults": {
           "noValue": "Sin datos",
           "unit": "bps",
+          "min": 0,
           "color": {
             "mode": "palette-classic"
           },
@@ -1180,7 +3214,7 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 12,
+            "fillOpacity": 15,
             "gradientMode": "none",
             "spanNulls": false,
             "insertNulls": 20000,
@@ -1213,16 +3247,19 @@
                 "value": null
               }
             ]
-          },
-          "min": 0
+          }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "PE1 → P1 (eth2 — eth1)"
+              "options": "PE1 → P1 (eth2 — eth1) rx"
             },
             "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1→P1 RX"
+              },
               {
                 "id": "color",
                 "value": {
@@ -1235,9 +3272,32 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "PE1 → P2 (eth3 — eth3)"
+              "options": "PE1 → P1 (eth2 — eth1) tx"
             },
             "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1→P1 TX"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4fc3f7"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PE1 → P2 (eth3 — eth3) rx"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1→P2 RX"
+              },
               {
                 "id": "color",
                 "value": {
@@ -1246,569 +3306,28 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PE1 → P2 (eth3 — eth3) tx"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "PE1→P2 TX"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ce93d8"
+                }
+              }
+            ]
           }
         ]
       }
-    },
-    {
-      "id": 9,
-      "type": "row",
-      "title": "Detalle de vecindades y sesiones",
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "panels": [
-        {
-          "id": 10,
-          "type": "table",
-          "title": "Vecinos OSPF",
-          "description": "Vecindad OSPF leída con show ip ospf neighbor json. Full es la adyacencia operativa.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 6,
-            "x": 0,
-            "y": 27
-          },
-          "transparent": false,
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "editorMode": "code",
-              "expr": "l3vpn_ospf_vecino\n* on() group_left()\n(((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false,
-              "interval": "15s",
-              "exemplar": false,
-              "format": "table"
-            }
-          ],
-          "options": {
-            "showHeader": true,
-            "sortBy": [
-              {
-                "displayName": "Router",
-                "desc": false
-              }
-            ],
-            "footer": {
-              "show": false
-            },
-            "cellHeight": "sm"
-          },
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true,
-                  "__name__": true,
-                  "job": true,
-                  "instance": true
-                },
-                "renameByName": {
-                  "router": "Router",
-                  "vecino": "Vecino",
-                  "interfaz": "Interfaz",
-                  "estado": "Estado"
-                },
-                "indexByName": {
-                  "Router": 0,
-                  "Vecino": 1,
-                  "Interfaz": 2,
-                  "Estado": 3
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "Sin datos",
-              "custom": {
-                "align": "auto",
-                "filterable": false,
-                "inspect": false
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Estado"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^(Full|OPERATIONAL|Established)$",
-                          "result": {
-                            "text": "$1",
-                            "color": "#2e7d32",
-                            "index": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": ".+",
-                          "result": {
-                            "text": "$0",
-                            "color": "#c62828",
-                            "index": 1
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  },
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "thresholds"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "id": 11,
-          "type": "table",
-          "title": "Sesiones LDP",
-          "description": "Sesión LDP leída con show mpls ldp neighbor json. OPERATIONAL es la sesión establecida.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 6,
-            "x": 6,
-            "y": 27
-          },
-          "transparent": false,
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "editorMode": "code",
-              "expr": "l3vpn_ldp_sesion\n* on() group_left()\n(((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false,
-              "interval": "15s",
-              "exemplar": false,
-              "format": "table"
-            }
-          ],
-          "options": {
-            "showHeader": true,
-            "sortBy": [
-              {
-                "displayName": "Router",
-                "desc": false
-              }
-            ],
-            "footer": {
-              "show": false
-            },
-            "cellHeight": "sm"
-          },
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true,
-                  "__name__": true,
-                  "job": true,
-                  "instance": true
-                },
-                "renameByName": {
-                  "router": "Router",
-                  "vecino": "Vecino",
-                  "estado": "Estado"
-                },
-                "indexByName": {
-                  "Router": 0,
-                  "Vecino": 1,
-                  "Estado": 2
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "Sin datos",
-              "custom": {
-                "align": "auto",
-                "filterable": false,
-                "inspect": false
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Estado"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^(Full|OPERATIONAL|Established)$",
-                          "result": {
-                            "text": "$1",
-                            "color": "#2e7d32",
-                            "index": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": ".+",
-                          "result": {
-                            "text": "$0",
-                            "color": "#c62828",
-                            "index": 1
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  },
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "thresholds"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "id": 12,
-          "type": "table",
-          "title": "Sesión VPNv4 entre PE",
-          "description": "Sesión VPNv4 vista desde PE1 con show bgp ipv4 vpn summary json. El vecino es PE2.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 6,
-            "x": 12,
-            "y": 27
-          },
-          "transparent": false,
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "editorMode": "code",
-              "expr": "l3vpn_vpnv4_sesion\n* on() group_left()\n(((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false,
-              "interval": "15s",
-              "exemplar": false,
-              "format": "table"
-            }
-          ],
-          "options": {
-            "showHeader": true,
-            "sortBy": [
-              {
-                "displayName": "Sesión",
-                "desc": false
-              }
-            ],
-            "footer": {
-              "show": false
-            },
-            "cellHeight": "sm"
-          },
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true,
-                  "__name__": true,
-                  "job": true,
-                  "instance": true
-                },
-                "renameByName": {
-                  "sesion": "Sesión",
-                  "estado": "Estado"
-                },
-                "indexByName": {
-                  "Sesión": 0,
-                  "Estado": 1
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "Sin datos",
-              "custom": {
-                "align": "auto",
-                "filterable": false,
-                "inspect": false
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Estado"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^(Full|OPERATIONAL|Established)$",
-                          "result": {
-                            "text": "$1",
-                            "color": "#2e7d32",
-                            "index": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": ".+",
-                          "result": {
-                            "text": "$0",
-                            "color": "#c62828",
-                            "index": 1
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  },
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "thresholds"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "id": 13,
-          "type": "table",
-          "title": "Sesiones eBGP de acceso",
-          "description": "eBGP de cada VRF, leído con show bgp vrf summary json. Established es la sesión de acceso.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 6,
-            "x": 18,
-            "y": 27
-          },
-          "transparent": false,
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "editorMode": "code",
-              "expr": "l3vpn_ebgp_sesion\n* on() group_left()\n(((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false,
-              "interval": "15s",
-              "exemplar": false,
-              "format": "table"
-            }
-          ],
-          "options": {
-            "showHeader": true,
-            "sortBy": [
-              {
-                "displayName": "PE",
-                "desc": false
-              }
-            ],
-            "footer": {
-              "show": false
-            },
-            "cellHeight": "sm"
-          },
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true,
-                  "__name__": true,
-                  "job": true,
-                  "instance": true
-                },
-                "renameByName": {
-                  "pe": "PE",
-                  "vecino": "Vecino",
-                  "vrf": "VRF",
-                  "estado": "Estado"
-                },
-                "indexByName": {
-                  "PE": 0,
-                  "Vecino": 1,
-                  "VRF": 2,
-                  "Estado": 3
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "Sin datos",
-              "custom": {
-                "align": "auto",
-                "filterable": false,
-                "inspect": false
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Estado"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^(Full|OPERATIONAL|Established)$",
-                          "result": {
-                            "text": "$1",
-                            "color": "#2e7d32",
-                            "index": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": ".+",
-                          "result": {
-                            "text": "$0",
-                            "color": "#c62828",
-                            "index": 1
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  },
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "thresholds"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ]
     }
   ]
 }

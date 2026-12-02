@@ -62,6 +62,56 @@ ENLACES = (
     ("eth3", "PE1 → P2 (eth3 — eth3)", "PE1 eth3 — P2 eth3"),
 )
 
+# Inventario sacado de mpls-empresa.clab.yml y de configs/*/frr.conf.
+# OSPF y LDP se observan en los dos extremos: una adyacencia son dos filas.
+# (nodo, router-id del vecino, interfaz local)
+OSPF_ESPERADO = (
+    ("pe1", "10.255.255.2", "eth2"),
+    ("pe1", "10.255.255.4", "eth3"),
+    ("pe2", "10.255.255.2", "eth1"),
+    ("pe2", "10.255.255.4", "eth3"),
+    ("p", "10.255.255.1", "eth1"),
+    ("p", "10.255.255.3", "eth2"),
+    ("p", "10.255.255.4", "eth3"),
+    ("p2", "10.255.255.2", "eth1"),
+    ("p2", "10.255.255.3", "eth2"),
+    ("p2", "10.255.255.1", "eth3"),
+)
+# LDP no trae interfaz. Es la sesión entre router-id, no el estado del cable.
+LDP_ESPERADO = (
+    ("pe1", "10.255.255.2"),
+    ("pe1", "10.255.255.4"),
+    ("pe2", "10.255.255.2"),
+    ("pe2", "10.255.255.4"),
+    ("p", "10.255.255.1"),
+    ("p", "10.255.255.3"),
+    ("p", "10.255.255.4"),
+    ("p2", "10.255.255.1"),
+    ("p2", "10.255.255.2"),
+    ("p2", "10.255.255.3"),
+)
+# BFD solo en el camino principal, en los dos extremos. (nodo, peer, interfaz, enlace)
+BFD_ESPERADO = (
+    ("pe1", "10.0.12.1", "eth2", "PE1 — P1"),
+    ("p", "10.0.12.0", "eth1", "PE1 — P1"),
+    ("p", "10.0.24.1", "eth3", "P1 — P2"),
+    ("p2", "10.0.24.0", "eth1", "P1 — P2"),
+    ("p2", "10.0.43.1", "eth2", "P2 — PE2"),
+    ("pe2", "10.0.43.0", "eth3", "P2 — PE2"),
+)
+# Extremos OSPF de cada enlace del núcleo: (router, vecino, interfaz) en los dos lados.
+ENLACES_NUCLEO = (
+    ("PE1 — P1", "principal", "si", (("PE1", "P1", "eth2"), ("P1", "PE1", "eth1"))),
+    ("P1 — P2", "principal", "no", (("P1", "P2", "eth3"), ("P2", "P1", "eth1"))),
+    ("P2 — PE2", "principal", "no", (("P2", "PE2", "eth2"), ("PE2", "P2", "eth3"))),
+    ("PE1 — P2", "respaldo", "si", (("PE1", "P2", "eth3"), ("P2", "PE1", "eth3"))),
+    ("P1 — PE2", "alternativo", "no", (("P1", "PE2", "eth2"), ("PE2", "P1", "eth1"))),
+)
+VPN_ESPERADO = ("pe1", "10.255.255.3", "PE1 — PE2")
+PREFIJO_VRF = "10.20.20.0/24"
+INTERVALO_RECURSOS = 45
+FRESCURA_RECURSOS = 120
+
 SONDA = """
 import importlib.util
 import os
@@ -81,8 +131,11 @@ print("__codigo__%s" % codigo)
 """
 
 CANDADO = threading.Lock()
+RECURSOS_CANDADO = threading.Lock()
 TEXTO = {"cuerpo": ""}
 LISTO = {"ok": False}
+RECURSOS = {"cuando": None, "vm_cpu": None, "vm_mem": None, "vm_total": None, "contenedores": []}
+_VM_PREV = {"total": None, "idle": None}
 
 
 class ErrorDocker(RuntimeError):
@@ -287,15 +340,16 @@ def guion_router(nodo: str) -> str:
     partes = [
         vtysh("OSPF", "show ip ospf neighbor json"),
         vtysh("LDP", "show mpls ldp neighbor json"),
+        vtysh("BFD", "show bfd peers json"),
     ]
     if nodo == "pe1":
         partes.insert(0, vtysh("RUTA", f"show ip route {OBJETIVO} json"))
         partes.append(vtysh("VPN", "show bgp ipv4 vpn summary json"))
+        partes.append(vtysh("RUTA_CUST", f"show ip route vrf CUST {PREFIJO_VRF} json"))
+        partes.append(vtysh("RUTA_CUSTB", f"show ip route vrf CUST_B {PREFIJO_VRF} json"))
     if nodo in ("pe1", "pe2"):
         partes.append(vtysh("CUST", "show bgp vrf CUST summary json"))
         partes.append(vtysh("CUSTB", "show bgp vrf CUST_B summary json"))
-    if nodo == "p":
-        partes.append(vtysh("BFD", "show bfd peers json"))
     return "".join(partes)
 
 
@@ -391,6 +445,428 @@ def clasificar_bfd(doc) -> dict:
             estado = 1 if str(par.get("status", "")).lower() == "up" else 0
             return {"estado": estado}
     return {"estado": 0}
+
+
+def segundos_texto(texto) -> int | None:
+    """Interpreta los temporizadores que FRR escribe como texto.
+
+    Acepta ``10h56m04s`` y ``10:55:54``. El último campo con tres partes es
+    horas:minutos:segundos, también cuando las horas pasan de 23.
+    """
+    if texto is None:
+        return None
+    bruto = str(texto).strip()
+    if not bruto:
+        return None
+    if "h" in bruto or "m" in bruto:
+        total = 0
+        numero = ""
+        factores = {"h": 3600, "m": 60, "s": 1}
+        for caracter in bruto:
+            if caracter.isdigit():
+                numero += caracter
+                continue
+            if caracter in factores and numero:
+                total += int(numero) * factores[caracter]
+                numero = ""
+        return total or None
+    partes = bruto.split(":")
+    if len(partes) == 3 and all(parte.isdigit() for parte in partes):
+        horas, minutos, segundos = (int(parte) for parte in partes)
+        return horas * 3600 + minutos * 60 + segundos
+    if len(partes) == 2 and all(parte.isdigit() for parte in partes):
+        minutos, segundos = (int(parte) for parte in partes)
+        return minutos * 60 + segundos
+    return None
+
+
+def segundos_ms(valor) -> int | None:
+    try:
+        return int(int(valor) / 1000)
+    except (TypeError, ValueError):
+        return None
+
+
+class Reloj:
+    """Recuerda desde cuándo este proceso ve el valor actual de una clave.
+
+    Un reinicio olvida el tramo anterior. La cifra es un límite inferior.
+    """
+
+    def __init__(self) -> None:
+        self.visto: dict[tuple, tuple] = {}
+
+    def desde(self, clave: tuple, valor, ahora: float) -> int:
+        previo = self.visto.get(clave)
+        if previo is None or previo[0] != valor:
+            self.visto[clave] = (valor, ahora)
+        return int(self.visto[clave][1])
+
+
+RELOJ = Reloj()
+
+
+def _fila(
+    protocolo: str,
+    router: str,
+    vecino: str,
+    interfaz: str,
+    vrf: str,
+    estado: str,
+    valor: int,
+    segundos,
+    inventario: str,
+    as_remoto: str = "—",
+    prefijos=None,
+) -> dict:
+    return {
+        "protocolo": protocolo,
+        "router": router,
+        "vecino": vecino,
+        "interfaz": interfaz,
+        "vrf": vrf,
+        "estado": estado,
+        "valor": valor,
+        "segundos": segundos,
+        "inventario": inventario,
+        "as_remoto": as_remoto,
+        "prefijos": prefijos,
+        "atencion": "no" if valor == 1 else "si",
+        "clave": "|".join((protocolo, router, vecino, interfaz, vrf)),
+    }
+
+
+def filas_ospf(nodo: str, doc) -> list[dict]:
+    router = NOMBRE_NODO[nodo]
+    esperados = [item for item in OSPF_ESPERADO if item[0] == nodo]
+    if not isinstance(doc, dict):
+        return [
+            _fila("OSPF", router, nombre_router(rid), iface, "núcleo", "sin datos", 3, None, "si")
+            for _, rid, iface in esperados
+        ]
+    vistos = {}
+    for ident, sesiones in (doc.get("neighbors") or {}).items():
+        for sesion in sesiones or []:
+            iface = str(sesion.get("ifaceName") or "").split(":", 1)[0] or "—"
+            convergido = sesion.get("converged") or ""
+            estado = "Full" if convergido == "Full" or str(sesion.get("state", "")).startswith("Full") else (
+                str(sesion.get("state") or "desconocido")
+            )
+            vistos[(str(ident), iface)] = {
+                "estado": estado,
+                "segundos": segundos_ms(sesion.get("upTimeInMsec")),
+                "full": estado == "Full",
+            }
+    filas = []
+    claves = set()
+    for _, rid, iface in esperados:
+        claves.add((str(rid), iface))
+        visto = vistos.get((str(rid), iface))
+        if visto is None:
+            filas.append(_fila("OSPF", router, nombre_router(rid), iface, "núcleo", "ausente", 2, None, "si"))
+            continue
+        filas.append(
+            _fila(
+                "OSPF",
+                router,
+                nombre_router(rid),
+                iface,
+                "núcleo",
+                visto["estado"],
+                1 if visto["full"] else 0,
+                visto["segundos"],
+                "si",
+            )
+        )
+    for (rid, iface), visto in vistos.items():
+        if (rid, iface) in claves:
+            continue
+        filas.append(
+            _fila(
+                "OSPF",
+                router,
+                nombre_router(rid),
+                iface,
+                "núcleo",
+                visto["estado"],
+                1 if visto["full"] else 0,
+                visto["segundos"],
+                "no",
+            )
+        )
+    return filas
+
+
+def filas_ldp(nodo: str, doc) -> list[dict]:
+    router = NOMBRE_NODO[nodo]
+    esperados = [item for item in LDP_ESPERADO if item[0] == nodo]
+    if not isinstance(doc, dict):
+        return [
+            _fila("LDP", router, nombre_router(rid), "—", "núcleo", "sin datos", 3, None, "si")
+            for _, rid in esperados
+        ]
+    vecinos = doc.get("neighbors")
+    if isinstance(vecinos, dict):
+        vecinos = list(vecinos.values())
+    vistos = {}
+    for sesion in vecinos or []:
+        if not isinstance(sesion, dict):
+            continue
+        ident = str(sesion.get("neighborId") or sesion.get("neighbor") or "")
+        estado = str(sesion.get("state") or "desconocido")
+        vistos[ident] = {"estado": estado, "segundos": segundos_texto(sesion.get("upTime"))}
+    filas = []
+    for _, rid in esperados:
+        visto = vistos.get(str(rid))
+        if visto is None:
+            filas.append(_fila("LDP", router, nombre_router(rid), "—", "núcleo", "ausente", 2, None, "si"))
+            continue
+        operativo = visto["estado"] == "OPERATIONAL"
+        filas.append(
+            _fila(
+                "LDP",
+                router,
+                nombre_router(rid),
+                "—",
+                "núcleo",
+                visto["estado"],
+                1 if operativo else 0,
+                visto["segundos"],
+                "si",
+            )
+        )
+    return filas
+
+
+def filas_bfd(nodo: str, doc) -> list[dict]:
+    router = NOMBRE_NODO[nodo]
+    esperados = [item for item in BFD_ESPERADO if item[0] == nodo]
+    pares = doc if isinstance(doc, list) else None
+    if isinstance(doc, dict):
+        pares = doc.get("peers") or doc.get("bfdPeers")
+    if not isinstance(pares, list):
+        return [
+            _fila("BFD", router, enlace, iface, "núcleo", "sin datos", 3, None, "si")
+            for _, peer, iface, enlace in esperados
+        ]
+    vistos = {}
+    for par in pares:
+        if not isinstance(par, dict):
+            continue
+        ip = str(par.get("peer") or "")
+        iface = str(par.get("interface") or "")
+        arriba = str(par.get("status", "")).lower() == "up"
+        try:
+            segundos = int(par.get("uptime"))
+        except (TypeError, ValueError):
+            segundos = None
+        vistos[(ip, iface)] = {"arriba": arriba, "estado": str(par.get("status") or "desconocido"), "segundos": segundos}
+    filas = []
+    for _, peer, iface, enlace in esperados:
+        visto = vistos.get((peer, iface))
+        nombre = f"{enlace}"
+        if visto is None:
+            filas.append(_fila("BFD", router, nombre, iface, "núcleo", "ausente", 2, None, "si"))
+            continue
+        filas.append(
+            _fila(
+                "BFD",
+                router,
+                nombre,
+                iface,
+                "núcleo",
+                "up" if visto["arriba"] else visto["estado"],
+                1 if visto["arriba"] else 0,
+                visto["segundos"] if visto["arriba"] else visto["segundos"],
+                "si",
+            )
+        )
+    return filas
+
+
+def _peer_bgp(doc, ip: str):
+    if not isinstance(doc, dict):
+        return None
+    return pares_bgp(doc).get(ip)
+
+
+def filas_vpn(nodo: str, doc) -> list[dict]:
+    if nodo != "pe1":
+        return []
+    _, ip, nombre = VPN_ESPERADO
+    if not isinstance(doc, dict):
+        return [_fila("VPNv4", "PE1", nombre, "—", "vpn", "sin datos", 3, None, "si", "65000")]
+    peer = _peer_bgp(doc, ip)
+    if not isinstance(peer, dict):
+        return [_fila("VPNv4", "PE1", nombre, "—", "vpn", "ausente", 2, None, "si", "65000")]
+    estado = texto_bgp(peer)
+    prefijos = peer.get("pfxRcd")
+    try:
+        prefijos = int(prefijos)
+    except (TypeError, ValueError):
+        prefijos = None
+    return [
+        _fila(
+            "VPNv4",
+            "PE1",
+            nombre,
+            "—",
+            "vpn",
+            estado,
+            1 if estado == "Established" else 0,
+            segundos_ms(peer.get("peerUptimeMsec")),
+            "si",
+            str(peer.get("remoteAs") or "65000"),
+            prefijos,
+        )
+    ]
+
+
+def filas_ebgp(nodo: str, leido: dict | None) -> list[dict]:
+    router = NOMBRE_NODO[nodo]
+    filas = []
+    marcas = {"CUST": "CUST", "CUST_B": "CUSTB"}
+    for origen, vrf, ip, vecino, vrf_texto in EBGPS:
+        if origen != nodo:
+            continue
+        doc = None if not leido else leido.get(marcas[vrf])
+        as_configurado = {
+            "192.168.1.1": "65101",
+            "192.168.11.1": "65201",
+            "192.168.2.1": "65102",
+            "192.168.12.1": "65202",
+        }[ip]
+        if not isinstance(doc, dict):
+            filas.append(_fila("eBGP", router, vecino, "—", vrf_texto, "sin datos", 3, None, "si", as_configurado))
+            continue
+        peer = _peer_bgp(doc, ip)
+        if not isinstance(peer, dict):
+            filas.append(_fila("eBGP", router, vecino, "—", vrf_texto, "ausente", 2, None, "si", as_configurado))
+            continue
+        estado = texto_bgp(peer)
+        try:
+            prefijos = int(peer.get("pfxRcd"))
+        except (TypeError, ValueError):
+            prefijos = None
+        filas.append(
+            _fila(
+                "eBGP",
+                router,
+                vecino,
+                "—",
+                vrf_texto,
+                estado,
+                1 if estado == "Established" else 0,
+                segundos_ms(peer.get("peerUptimeMsec")),
+                "si",
+                str(peer.get("remoteAs") or as_configurado),
+                prefijos,
+            )
+        )
+    return filas
+
+
+def sesiones_de(nodo: str, leido: dict | None) -> list[dict]:
+    return (
+        filas_ospf(nodo, None if not leido else leido.get("OSPF"))
+        + filas_ldp(nodo, None if not leido else leido.get("LDP"))
+        + filas_bfd(nodo, None if not leido else leido.get("BFD"))
+        + filas_vpn(nodo, None if not leido else leido.get("VPN"))
+        + filas_ebgp(nodo, leido)
+    )
+
+
+def interpretar_ruta_vrf(doc, vrf: str) -> dict:
+    """Siguiente salto y etiquetas de 10.20.20.0/24 tal como las entrega FRR.
+
+    La etiqueta de transporte es la primera del salto que está en la FIB
+    cuando hay dos. La etiqueta VPN es la última. No hay valores fijos.
+    """
+    vacio = {
+        "vrf": vrf,
+        "estado": "sin datos",
+        "valor": 3,
+        "siguiente_salto": "—",
+        "interfaz": "—",
+        "etiqueta_transporte": "—",
+        "etiqueta_vpn": "—",
+        "salto_bgp": "—",
+        "segundos": None,
+    }
+    if not isinstance(doc, dict):
+        return vacio
+    entradas = doc.get(PREFIJO_VRF)
+    if isinstance(entradas, dict):
+        entradas = [entradas]
+    if not entradas:
+        vacio.update(estado="ausente", valor=2)
+        return vacio
+    elegida = next((item for item in entradas if item.get("selected")), entradas[0])
+    saltos = elegida.get("nexthops") or []
+    fib = next((item for item in saltos if item.get("fib")), None)
+    if fib is None:
+        fib = next((item for item in saltos if item.get("active") and item.get("interfaceName")), None)
+    recursivo = next((item for item in saltos if item.get("recursive")), None)
+    etiquetas = []
+    if fib:
+        etiquetas = [str(item) for item in (fib.get("labels") or [])]
+    transporte = etiquetas[0] if len(etiquetas) >= 2 else "—"
+    vpn = etiquetas[-1] if etiquetas else "—"
+    if recursivo and not etiquetas:
+        vpn_rec = [str(item) for item in (recursivo.get("labels") or [])]
+        vpn = vpn_rec[-1] if vpn_rec else "—"
+    return {
+        "vrf": vrf,
+        "estado": "instalada",
+        "valor": 1,
+        "siguiente_salto": (fib or {}).get("ip") or "—",
+        "interfaz": (fib or {}).get("interfaceName") or (fib or {}).get("interface") or "—",
+        "etiqueta_transporte": transporte,
+        "etiqueta_vpn": vpn,
+        "salto_bgp": (recursivo or {}).get("ip") or "—",
+        "segundos": segundos_texto(elegida.get("uptime")),
+    }
+
+
+def enlaces_del_camino(camino: dict | None) -> set[str]:
+    """Enlaces del núcleo que explica la ruta instalada en PE1."""
+    if not camino:
+        return set()
+    clase = camino.get("clase")
+    if clase == 1:
+        return {"PE1 — P1", "P1 — P2", "P2 — PE2"}
+    if clase == 2:
+        return {"PE1 — P2", "P2 — PE2"}
+    if clase == 3 and camino.get("metrica") == 100 and camino.get("interfaz") == "eth2":
+        return {"PE1 — P1", "P1 — PE2"}
+    if clase == 3 and camino.get("interfaz") == "eth2":
+        return {"PE1 — P1"}
+    if clase == 3 and camino.get("interfaz") == "eth3":
+        return {"PE1 — P2"}
+    return set()
+
+
+def estado_enlace(filas: list[dict], extremos: tuple) -> int:
+    """1 si los dos extremos OSPF están en Full, 0 si alguno no, 3 si falta la consulta."""
+
+    def valor(router: str, vecino: str, iface: str):
+        for fila in filas:
+            if (
+                fila["protocolo"] == "OSPF"
+                and fila["inventario"] == "si"
+                and fila["router"] == router
+                and fila["vecino"] == vecino
+                and fila["interfaz"] == iface
+            ):
+                return fila["valor"]
+        return 3
+
+    lados = [valor(*extremo) for extremo in extremos]
+    if any(lado == 3 for lado in lados):
+        return 3
+    if all(lado == 1 for lado in lados):
+        return 1
+    return 0
 
 
 def nombre_router(identificador: str) -> str:
@@ -592,39 +1068,65 @@ class Grupo:
         return "\n".join(lineas) + "\n"
 
 
-def _detalle_de(nodo: str, leido: dict | None, ospf: Grupo, ldp: Grupo, vpn: Grupo, ebgp: Grupo) -> None:
-    if not leido:
-        return
-    router = NOMBRE_NODO[nodo]
-    if isinstance(leido.get("OSPF"), dict):
-        for fila in vecinos_ospf(leido["OSPF"]):
-            ospf.add(
-                1 if fila["estado"] == "Full" else 0,
-                router=router,
-                vecino=fila["vecino"],
-                interfaz=fila["interfaz"],
-                estado=fila["estado"],
-            )
-    if isinstance(leido.get("LDP"), dict):
-        for fila in sesiones_ldp(leido["LDP"]):
-            ldp.add(
-                1 if fila["estado"] == "OPERATIONAL" else 0,
-                router=router,
-                vecino=fila["vecino"],
-                estado=fila["estado"],
-            )
-    if nodo == "pe1" and isinstance(leido.get("VPN"), dict):
-        pares = pares_bgp(leido["VPN"])
-        peer = pares.get("10.255.255.3")
-        estado = texto_bgp(peer) if isinstance(peer, dict) else "ausente"
-        vpn.add(1 if estado == "Established" else 0, sesion="PE1 — PE2", estado=estado)
-    marca = {"CUST": "CUST", "CUST_B": "CUSTB"}
-    for origen, vrf, ip, vecino, vrf_texto in EBGPS:
-        if origen != nodo or not isinstance(leido.get(marca[vrf]), dict):
-            continue
-        peer = pares_bgp(leido[marca[vrf]]).get(ip)
-        estado = texto_bgp(peer) if isinstance(peer, dict) else "ausente"
-        ebgp.add(1 if estado == "Established" else 0, pe=router, vecino=vecino, vrf=vrf_texto, estado=estado)
+def _sumar_sesion(grupos: dict, fila: dict, ahora: float) -> None:
+    etiqueta = {
+        "protocolo": fila["protocolo"],
+        "router": fila["router"],
+        "vecino": fila["vecino"],
+        "interfaz": fila["interfaz"],
+        "vrf": fila["vrf"],
+        "estado": fila["estado"],
+        "as_remoto": fila["as_remoto"],
+        "atencion": fila["atencion"],
+        "inventario": fila["inventario"],
+        "clave": fila["clave"],
+    }
+    grupos["l3vpn_sesion_estado"].add(fila["valor"], **etiqueta)
+    comun = {
+        "clave": fila["clave"],
+        "protocolo": fila["protocolo"],
+        "router": fila["router"],
+        "vrf": fila["vrf"],
+    }
+    desde = RELOJ.desde(("sesion", fila["clave"]), fila["valor"], ahora)
+    grupos["l3vpn_sesion_observado_desde_seconds"].add(desde, **comun)
+    if fila["segundos"] is not None:
+        grupos["l3vpn_sesion_segundos"].add(fila["segundos"], **comun)
+    if fila["prefijos"] is not None:
+        grupos["l3vpn_sesion_prefijos"].add(fila["prefijos"], **comun)
+    if fila["protocolo"] == "OSPF":
+        grupos["l3vpn_ospf_vecino"].add(
+            fila["valor"],
+            router=fila["router"],
+            vecino=fila["vecino"],
+            interfaz=fila["interfaz"],
+            estado=fila["estado"],
+            inventario=fila["inventario"],
+        )
+    elif fila["protocolo"] == "LDP":
+        grupos["l3vpn_ldp_sesion"].add(
+            fila["valor"],
+            router=fila["router"],
+            vecino=fila["vecino"],
+            estado=fila["estado"],
+            inventario=fila["inventario"],
+        )
+    elif fila["protocolo"] == "VPNv4":
+        grupos["l3vpn_vpnv4_sesion"].add(
+            fila["valor"],
+            sesion=fila["vecino"],
+            estado=fila["estado"],
+            inventario=fila["inventario"],
+        )
+    elif fila["protocolo"] == "eBGP":
+        grupos["l3vpn_ebgp_sesion"].add(
+            fila["valor"],
+            pe=fila["router"],
+            vecino=fila["vecino"],
+            vrf=fila["vrf"],
+            estado=fila["estado"],
+            inventario=fila["inventario"],
+        )
 
 
 def renderizar() -> str:
@@ -654,11 +1156,40 @@ def renderizar() -> str:
         Grupo("l3vpn_bfd_estado", "gauge", "1 si el BFD P1–P2 está up, 0 si está caído o ausente."),
         Grupo("l3vpn_bfd_muestra_timestamp_seconds", "gauge", "Instante Unix de la lectura BFD en P1."),
         Grupo("l3vpn_enlace_bytes_total", "counter", "Contador del kernel en el extremo PE1 del enlace."),
-        Grupo("l3vpn_ospf_vecino", "gauge", "1 si la vecindad OSPF está en Full."),
-        Grupo("l3vpn_ldp_sesion", "gauge", "1 si la sesión LDP está OPERATIONAL."),
-        Grupo("l3vpn_vpnv4_sesion", "gauge", "1 si la sesión VPNv4 entre PE está Established."),
-        Grupo("l3vpn_ebgp_sesion", "gauge", "1 si la sesión eBGP de acceso está Established."),
+        Grupo(
+            "l3vpn_ospf_vecino",
+            "gauge",
+            "1 Full, 0 vista y no Full, 2 vecino ausente, 3 sin datos. inventario=si entra en el denominador.",
+        ),
+        Grupo("l3vpn_ldp_sesion", "gauge", "1 OPERATIONAL, 0 vista y no operativa, 2 ausente, 3 sin datos."),
+        Grupo("l3vpn_vpnv4_sesion", "gauge", "1 Established vista desde PE1, 2 ausente, 3 sin datos."),
+        Grupo("l3vpn_ebgp_sesion", "gauge", "1 Established, 0 no establecida, 2 ausente, 3 sin datos."),
         Grupo("l3vpn_detalle_muestra_timestamp_seconds", "gauge", "Instante Unix de la lectura de vecindades."),
+        Grupo("l3vpn_sesion_estado", "gauge", "Fila de detalle. 1 operativa, 0 no operativa, 2 ausente, 3 sin datos."),
+        Grupo("l3vpn_sesion_segundos", "gauge", "Tiempo nativo de FRR en el estado actual, en segundos, cuando existe."),
+        Grupo(
+            "l3vpn_sesion_observado_desde_seconds",
+            "gauge",
+            "Instante Unix en que este proceso vio por primera vez el valor actual. Un reinicio lo olvida.",
+        ),
+        Grupo("l3vpn_sesion_prefijos", "gauge", "Prefijos recibidos, solo en VPNv4 y eBGP."),
+        Grupo("l3vpn_enlace_estado", "gauge", "1 si los dos OSPF del enlace están en Full, 0 si alguno no, 3 sin datos."),
+        Grupo("l3vpn_enlace_en_camino", "gauge", "1 si la ruta instalada en PE1 usa ese enlace."),
+        Grupo("l3vpn_vrf_ruta", "gauge", "1 ruta instalada, 2 ausente, 3 sin datos. Las etiquetas salen del JSON de FRR."),
+        Grupo("l3vpn_vrf_ruta_segundos", "gauge", "Tiempo que FRR reporta para la ruta de la VRF, en segundos."),
+        Grupo("l3vpn_servicio_observado_desde_seconds", "gauge", "Instante en que este proceso vio el estado actual de la sonda."),
+        Grupo("l3vpn_camino_observado_desde_seconds", "gauge", "Instante en que este proceso vio la clase actual del camino."),
+        Grupo("l3vpn_bfd_observado_desde_seconds", "gauge", "Instante en que este proceso vio el estado actual del BFD P1–P2."),
+        Grupo("l3vpn_vm_cpu_porcentaje", "gauge", "Ocupación de la VM. 100 es todos los núcleos ocupados."),
+        Grupo("l3vpn_vm_memoria_mib", "gauge", "Memoria de la VM en uso, MemTotal menos MemAvailable, en MiB."),
+        Grupo("l3vpn_vm_memoria_total_mib", "gauge", "MemTotal de la VM, en MiB."),
+        Grupo(
+            "l3vpn_contenedor_cpu_porcentaje",
+            "gauge",
+            "CPU del contenedor al estilo docker stats. 100 es un núcleo completo.",
+        ),
+        Grupo("l3vpn_contenedor_memoria_mib", "gauge", "Memoria del contenedor en MiB, sin la caché inactiva si Docker la informa."),
+        Grupo("l3vpn_recursos_muestra_timestamp_seconds", "gauge", "Instante Unix de la pasada de recursos."),
     ]
     por_nombre = {grupo.nombre: grupo for grupo in grupos}
     por_nombre["l3vpn_collector_up"].add(1)
@@ -672,6 +1203,10 @@ def renderizar() -> str:
             continue
         por_nombre["l3vpn_servicio_estado"].add(sonda["estado"], empresa=empresa)
         por_nombre["l3vpn_servicio_muestra_timestamp_seconds"].add(int(sonda["cuando"]), empresa=empresa)
+        por_nombre["l3vpn_servicio_observado_desde_seconds"].add(
+            RELOJ.desde(("sonda", empresa), sonda["estado"], ahora),
+            empresa=empresa,
+        )
         if sonda["latencia"] is not None:
             por_nombre["l3vpn_servicio_latencia_segundos"].add(sonda["latencia"], empresa=empresa)
     camino = MEMORIA["camino"].valor
@@ -685,31 +1220,74 @@ def renderizar() -> str:
         if camino["metrica"] is not None:
             por_nombre["l3vpn_camino_metrica"].add(camino["metrica"])
         por_nombre["l3vpn_camino_muestra_timestamp_seconds"].add(int(camino["cuando"]))
+        por_nombre["l3vpn_camino_observado_desde_seconds"].add(
+            RELOJ.desde(("camino",), camino["clase"], ahora)
+        )
     bfd = MEMORIA["bfd"].valor
     if bfd:
         por_nombre["l3vpn_bfd_estado"].add(bfd["estado"], enlace="P1 — P2", peer="10.0.24.1", interfaz="eth3")
         por_nombre["l3vpn_bfd_muestra_timestamp_seconds"].add(int(bfd["cuando"]))
+        por_nombre["l3vpn_bfd_observado_desde_seconds"].add(RELOJ.desde(("bfd",), bfd["estado"], ahora))
     contadores = MEMORIA["contadores"].valor
     if contadores:
         for iface, enlace, extremos in ENLACES:
             marca = "ETH2" if iface == "eth2" else "ETH3"
             por_nombre["l3vpn_enlace_bytes_total"].add(contadores[f"{marca}RX"], enlace=enlace, extremos=extremos, sentido="rx")
             por_nombre["l3vpn_enlace_bytes_total"].add(contadores[f"{marca}TX"], enlace=enlace, extremos=extremos, sentido="tx")
-    hay_detalle = False
+    filas: list[dict] = []
     for nodo in ("pe1", "pe2", "p", "p2"):
-        leido = MEMORIA[nodo].valor
-        if leido:
-            hay_detalle = True
-        _detalle_de(
-            nodo,
-            leido,
-            por_nombre["l3vpn_ospf_vecino"],
-            por_nombre["l3vpn_ldp_sesion"],
-            por_nombre["l3vpn_vpnv4_sesion"],
-            por_nombre["l3vpn_ebgp_sesion"],
-        )
-    if hay_detalle:
+        filas.extend(sesiones_de(nodo, MEMORIA[nodo].valor))
+    for fila in filas:
+        _sumar_sesion(por_nombre, fila, ahora)
+    if filas:
         por_nombre["l3vpn_detalle_muestra_timestamp_seconds"].add(int(ahora))
+    activos = enlaces_del_camino(camino if isinstance(camino, dict) else None)
+    for nombre, papel, trafico, extremos in ENLACES_NUCLEO:
+        por_nombre["l3vpn_enlace_estado"].add(
+            estado_enlace(filas, extremos),
+            enlace=nombre,
+            papel=papel,
+            trafico=trafico,
+        )
+        if isinstance(camino, dict):
+            por_nombre["l3vpn_enlace_en_camino"].add(1 if nombre in activos else 0, enlace=nombre)
+    pe1 = MEMORIA["pe1"].valor
+    for marca, vrf in (("RUTA_CUST", "CUST"), ("RUTA_CUSTB", "CUST_B")):
+        doc = None if not pe1 else pe1.get(marca)
+        ruta = interpretar_ruta_vrf(doc, vrf)
+        por_nombre["l3vpn_vrf_ruta"].add(
+            ruta["valor"],
+            vrf=vrf,
+            prefijo=PREFIJO_VRF,
+            siguiente_salto=str(ruta["siguiente_salto"]),
+            interfaz=str(ruta["interfaz"]),
+            etiqueta_transporte=str(ruta["etiqueta_transporte"]),
+            etiqueta_vpn=str(ruta["etiqueta_vpn"]),
+            salto_bgp=str(ruta["salto_bgp"]),
+            estado=ruta["estado"],
+        )
+        if ruta["segundos"] is not None:
+            por_nombre["l3vpn_vrf_ruta_segundos"].add(ruta["segundos"], vrf=vrf)
+    with RECURSOS_CANDADO:
+        recursos = dict(RECURSOS)
+    if recursos.get("cuando"):
+        por_nombre["l3vpn_recursos_muestra_timestamp_seconds"].add(int(recursos["cuando"]))
+        if recursos.get("vm_cpu") is not None:
+            por_nombre["l3vpn_vm_cpu_porcentaje"].add(recursos["vm_cpu"])
+        if recursos.get("vm_mem") is not None:
+            por_nombre["l3vpn_vm_memoria_mib"].add(recursos["vm_mem"])
+        if recursos.get("vm_total") is not None:
+            por_nombre["l3vpn_vm_memoria_total_mib"].add(recursos["vm_total"])
+        for contenedor in recursos.get("contenedores") or []:
+            etiquetas = {
+                "contenedor": contenedor["contenedor"],
+                "grupo": contenedor["grupo"],
+                "papel": contenedor["papel"],
+            }
+            if contenedor.get("cpu") is not None:
+                por_nombre["l3vpn_contenedor_cpu_porcentaje"].add(contenedor["cpu"], **etiquetas)
+            if contenedor.get("memoria") is not None:
+                por_nombre["l3vpn_contenedor_memoria_mib"].add(contenedor["memoria"], **etiquetas)
     return "".join(grupo.emitir() for grupo in grupos)
 
 
@@ -730,6 +1308,130 @@ class Manejador(BaseHTTPRequestHandler):
         return
 
 
+def _papel_contenedor(nombre: str):
+    base = nombre.lstrip("/")
+    if base.startswith("clab-mpls-empresa-"):
+        nodo = base[len("clab-mpls-empresa-") :]
+        if nodo in ("pc-a", "pc-b", "srv-a", "srv-b"):
+            return "aplicacion", nodo.upper()
+        return "router", {"ce1": "CE1", "ce2": "CE2", "ce-b1": "CE-B1", "ce-b2": "CE-B2"}.get(
+            nodo, NOMBRE_NODO.get(nodo, nodo)
+        )
+    if base.startswith("mpls-observabilidad-"):
+        servicio = base[len("mpls-observabilidad-") :].rsplit("-", 1)[0]
+        nombres = {"grafana": "Grafana", "prometheus": "Prometheus", "colector": "Colector"}
+        return "monitoreo", nombres.get(servicio, servicio)
+    return None
+
+
+def _cpu_contenedor(doc: dict):
+    """Porcentaje como docker stats: 100 equivale a un núcleo."""
+    cpu = doc.get("cpu_stats") or {}
+    previo = doc.get("precpu_stats") or {}
+    uso = (cpu.get("cpu_usage") or {}).get("total_usage")
+    uso_prev = (previo.get("cpu_usage") or {}).get("total_usage")
+    sistema = cpu.get("system_cpu_usage")
+    sistema_prev = previo.get("system_cpu_usage")
+    nucleos = cpu.get("online_cpus") or len((cpu.get("cpu_usage") or {}).get("percpu_usage") or []) or 1
+    if None in (uso, uso_prev, sistema, sistema_prev):
+        return None
+    if sistema <= sistema_prev:
+        return None
+    return round((uso - uso_prev) / (sistema - sistema_prev) * nucleos * 100, 2)
+
+
+def _memoria_contenedor(doc: dict):
+    memoria = doc.get("memory_stats") or {}
+    uso = memoria.get("usage")
+    if uso is None:
+        return None
+    stats = memoria.get("stats") or {}
+    cache = stats.get("inactive_file", stats.get("total_inactive_file", 0)) or 0
+    return round(max(0, uso - cache) / 1048576, 1)
+
+
+def _leer_vm() -> dict:
+    """CPU y memoria del sistema invitado. 100 % de CPU es todos los núcleos."""
+    salida = {}
+    try:
+        partes = open("/host/proc/stat", encoding="utf-8").readline().split()[1:]
+        numeros = [int(parte) for parte in partes]
+        total = sum(numeros)
+        idle = numeros[3]
+        if _VM_PREV["total"] is not None and total > _VM_PREV["total"]:
+            delta = total - _VM_PREV["total"]
+            salida["vm_cpu"] = round(100 * (1 - (idle - _VM_PREV["idle"]) / delta), 2)
+        _VM_PREV["total"] = total
+        _VM_PREV["idle"] = idle
+    except (OSError, IndexError, ValueError):
+        pass
+    try:
+        datos = {}
+        for linea in open("/host/proc/meminfo", encoding="utf-8"):
+            clave, _, resto = linea.partition(":")
+            datos[clave] = int(resto.strip().split()[0])
+        total = datos["MemTotal"] / 1024
+        libre = datos.get("MemAvailable", datos.get("MemFree", 0)) / 1024
+        salida["vm_mem"] = round(total - libre, 1)
+        salida["vm_total"] = round(total, 1)
+    except (OSError, KeyError, ValueError, IndexError):
+        pass
+    return salida
+
+
+def _leer_contenedores() -> list[dict]:
+    estado, cuerpo = _peticion("GET", "/containers/json", None)
+    if estado >= 300:
+        return []
+    filas = []
+    for item in json.loads(cuerpo):
+        nombre = (item.get("Names") or ["/"])[0]
+        papel = _papel_contenedor(nombre)
+        if papel is None:
+            continue
+        try:
+            codigo, stats = _peticion("GET", f"/containers/{item['Id']}/stats?stream=false", None)
+            doc = json.loads(stats) if codigo < 300 else {}
+        except (ErrorDocker, OSError, json.JSONDecodeError, socket.timeout):
+            doc = {}
+        grupo, titulo = papel
+        filas.append(
+            {
+                "contenedor": titulo,
+                "grupo": grupo,
+                "papel": titulo,
+                "cpu": _cpu_contenedor(doc),
+                "memoria": _memoria_contenedor(doc),
+            }
+        )
+    return filas
+
+
+def tomar_recursos() -> None:
+    vm = _leer_vm()
+    try:
+        contenedores = _leer_contenedores()
+    except (ErrorDocker, OSError, json.JSONDecodeError, socket.timeout):
+        contenedores = []
+    with RECURSOS_CANDADO:
+        RECURSOS["cuando"] = time.time()
+        RECURSOS["vm_cpu"] = vm.get("vm_cpu")
+        RECURSOS["vm_mem"] = vm.get("vm_mem")
+        RECURSOS["vm_total"] = vm.get("vm_total")
+        RECURSOS["contenedores"] = contenedores
+
+
+def _bucle_recursos() -> None:
+    time.sleep(3)
+    while True:
+        started = time.monotonic()
+        try:
+            tomar_recursos()
+        except Exception:
+            traceback.print_exc()
+        time.sleep(max(0, INTERVALO_RECURSOS - (time.monotonic() - started)))
+
+
 def servir() -> None:
     TEXTO["cuerpo"] = (
         "# HELP l3vpn_collector_up 1 mientras este proceso responde al scrape.\n"
@@ -738,6 +1440,7 @@ def servir() -> None:
     )
     hilo = threading.Thread(target=_bucle, name="recoleccion", daemon=True)
     hilo.start()
+    threading.Thread(target=_bucle_recursos, name="recursos", daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PUERTO), Manejador).serve_forever()
 
 

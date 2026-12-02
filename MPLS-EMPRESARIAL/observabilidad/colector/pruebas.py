@@ -6,7 +6,18 @@ from __future__ import annotations
 import json
 import unittest
 
-from colector import clasificar_bfd, clasificar_ruta, extraer_json, interpretar_sonda, secciones
+from colector import (
+    clasificar_bfd,
+    clasificar_ruta,
+    enlaces_del_camino,
+    estado_enlace,
+    extraer_json,
+    filas_ospf,
+    interpretar_ruta_vrf,
+    interpretar_sonda,
+    segundos_texto,
+    secciones,
+)
 
 
 class Clasificacion(unittest.TestCase):
@@ -68,6 +79,63 @@ class Clasificacion(unittest.TestCase):
         partes = secciones(texto)
         self.assertEqual(extraer_json(partes["RUTA"]), {"10.255.255.3/32": []})
         self.assertEqual(extraer_json(partes["OSPF"])["neighbors"], {})
+
+
+class Inventario(unittest.TestCase):
+    def test_ospf_ausente_sigue_en_el_denominador(self) -> None:
+        doc = {
+            "neighbors": {
+                "10.255.255.2": [
+                    {"ifaceName": "eth2:10.0.12.0", "converged": "Full", "state": "Full/-", "upTimeInMsec": 5000}
+                ]
+            }
+        }
+        filas = [fila for fila in filas_ospf("pe1", doc) if fila["inventario"] == "si"]
+        self.assertEqual(len(filas), 2)
+        por_vecino = {fila["vecino"]: fila for fila in filas}
+        self.assertEqual(por_vecino["P1"]["valor"], 1)
+        self.assertEqual(por_vecino["P2"]["valor"], 2)
+        self.assertEqual(por_vecino["P2"]["estado"], "ausente")
+        self.assertEqual(por_vecino["P1"]["segundos"], 5)
+        caidas = filas_ospf("pe1", None)
+        self.assertTrue(all(fila["valor"] == 3 for fila in caidas))
+        self.assertEqual(len(caidas), 2)
+
+    def test_tiempos_y_camino(self) -> None:
+        self.assertEqual(segundos_texto("10h56m04s"), 10 * 3600 + 56 * 60 + 4)
+        self.assertEqual(segundos_texto("00:17:47"), 17 * 60 + 47)
+        self.assertEqual(enlaces_del_camino({"clase": 1}), {"PE1 — P1", "P1 — P2", "P2 — PE2"})
+        self.assertEqual(enlaces_del_camino({"clase": 2}), {"PE1 — P2", "P2 — PE2"})
+        self.assertEqual(
+            enlaces_del_camino({"clase": 3, "metrica": 100, "interfaz": "eth2"}),
+            {"PE1 — P1", "P1 — PE2"},
+        )
+        self.assertEqual(enlaces_del_camino({"clase": 0}), set())
+
+    def test_etiquetas_de_la_vrf_salen_del_json(self) -> None:
+        doc = {
+            "10.20.20.0/24": [
+                {
+                    "selected": True,
+                    "uptime": "00:01:02",
+                    "nexthops": [
+                        {"recursive": True, "ip": "10.255.255.3", "labels": [80]},
+                        {"fib": True, "ip": "10.0.12.1", "interfaceName": "eth2", "labels": [19, 80]},
+                    ],
+                }
+            ]
+        }
+        ruta = interpretar_ruta_vrf(doc, "CUST")
+        self.assertEqual(ruta["valor"], 1)
+        self.assertEqual(ruta["siguiente_salto"], "10.0.12.1")
+        self.assertEqual(ruta["interfaz"], "eth2")
+        self.assertEqual(ruta["etiqueta_transporte"], "19")
+        self.assertEqual(ruta["etiqueta_vpn"], "80")
+        self.assertEqual(ruta["salto_bgp"], "10.255.255.3")
+        self.assertEqual(ruta["segundos"], 62)
+        vacia = interpretar_ruta_vrf({}, "CUST")
+        self.assertEqual(vacia["valor"], 2)
+        self.assertEqual(estado_enlace([], (("PE1", "P1", "eth2"), ("P1", "PE1", "eth1"))), 3)
 
 
 if __name__ == "__main__":
