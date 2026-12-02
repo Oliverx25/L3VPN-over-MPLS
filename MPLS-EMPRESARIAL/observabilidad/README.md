@@ -101,12 +101,14 @@ La cronología de BFD sigue siendo una sola serie: P1 mira a `10.0.24.1` por `et
 
 OSPF usa `upTimeInMsec` mientras la adyacencia está en Full. LDP usa `upTime` de la sesión. BGP usa `peerUptimeMsec` mientras está Established. BFD usa `uptime` en segundos mientras `status` es up. La ruta de la VRF usa el `uptime` de la entrada. Esos relojes los lleva FRR y sobreviven a un reinicio del colector.
 
-«Al menos» y «Observado desde» los lleva este proceso. Empiezan cuando ve el valor actual y vuelven a cero si el colector se reinicia. No se presentan como el tiempo real del protocolo.
+«En este estado ≥» y «Observado desde» los lleva este proceso. Empiezan cuando ve el valor actual y vuelven a cero si el colector se reinicia. No se presentan como el tiempo real del protocolo.
 
-En el intervalo elegido, cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos. En el detalle, el número es la suma de las filas: diez filas durante quince minutos son dos horas y media, no quince minutos de reloj. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior. La retención es de 6 h.
+En el intervalo elegido, cada punto de una cuadrícula común de 15 s suma 15 s al estado que tenía. Los resúmenes de Operación (sucursales, BFD P1–P2 y camino) aplican la misma frescura de 50 s que la cronología: si una lectura vence, el tiempo posterior cuenta como «Sin datos», igual que un hueco. La retención es de 6 h.
+
+En el detalle, «Tiempo medio por sesión en el intervalo» es un promedio por observación, en tiempo de reloj. Las observaciones son las claves distintas de `l3vpn_sesion_estado{inventario="si"}` que pasan el filtro de protocolo, router y VRF durante el intervalo; un vecino que pasa de Full a caído y vuelve sigue siendo una sola. En cada punto de la cuadrícula, el valor 1 cuenta como operativo, 0 y 2 como «A revisar», y el valor 3, una lectura con más de 50 s o un hueco como «Sin datos». Cada duración es la suma de esos tiempos dividida entre las observaciones, así que las tres suman la ventana elegida con la precisión del muestreo. Con 31 observaciones sanas durante 15 min se lee Operativo 00:15:00, A revisar 00:00:00, Sin datos 00:00:00 y Observaciones 31. Si el filtro no encuentra ninguna observación en el intervalo, el panel dice «Sin datos».
 
 ## Mapa y recursos
 
 El camino principal, costo 30, marca PE1—P1, P1—P2 y P2—PE2. El respaldo, costo 70, marca PE1—P2 y P2—PE2. El costo 100 por `eth2` marca PE1—P1 y P1—PE2. Un enlace de respaldo que sigue en Full queda «disponible» y «fuera del camino». «Caído» solo cuando un extremo OSPF no está en Full. «Sin datos» cuando falta la consulta.
 
-La CPU de la VM sale de `/proc/stat`. 100 % significa los núcleos de la VM ocupados. La de un contenedor sale de la API de Docker y 100 % es un núcleo, como `docker stats`. La memoria está en MiB: la de la VM es MemTotal menos MemAvailable. Esta pasada es de 45 s y no bloquea las sondas. Una muestra de recursos con más de 120 s se ve como Sin datos. No hay temperaturas.
+La CPU de la VM sale de `/proc/stat`. 100 % significa los núcleos de la VM ocupados. La de un contenedor sale de la API de Docker y 100 % es un núcleo, como `docker stats`. La memoria está en MiB: la de la VM es MemTotal menos MemAvailable. Esta pasada es de 45 s y no bloquea las sondas. Una muestra de recursos con más de 120 s se ve como Sin datos. El filtro «Grupo» (router, aplicacion, monitoreo) solo afecta a las gráficas por contenedor; las tarjetas de la VM siempre muestran la máquina completa. No hay temperaturas.

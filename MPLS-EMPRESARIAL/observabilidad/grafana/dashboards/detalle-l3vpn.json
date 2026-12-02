@@ -199,8 +199,8 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Tiempo del filtro en el intervalo",
-      "description": "Suma el tiempo de las filas, no es el reloj de pared. Diez filas durante quince minutos son dos horas y media. Operativo es el valor 1. A revisar suma el valor 0 y el vecino ausente. Sin datos son los huecos de 15 s de esas filas. La cobertura es (operativo + a revisar) dividido por filas que aparecieron en el intervalo, por la duración del intervalo.",
+      "title": "Tiempo medio por sesión en el intervalo",
+      "description": "Promedio por observación del filtro, en tiempo de reloj: las tres duraciones suman la ventana. Con todo sano durante 15 min se lee Operativo 00:15:00, sea una sesión o treinta y una. Cada punto de una cuadrícula común de 15 s suma 15 s al estado de cada observación. Operativo es el valor 1. A revisar son los valores 0 (no operativa) y 2 (vecino ausente). Sin datos es el valor 3, una lectura con más de 50 s o un hueco. Observaciones cuenta las claves distintas que aparecieron en el intervalo: un vecino que cae y vuelve sigue siendo una observación.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -220,7 +220,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "expr": "((sum_over_time((count(count by (clave) ((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 1) and on() ((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50))))[$__range:15s]) or vector(0)) * 15) / count(count by (clave) (last_over_time(l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"}[$__range])))",
           "legendFormat": "Operativo",
           "instant": true,
           "range": false,
@@ -235,7 +235,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 0)[$__range:15s])) or vector(0)) * 15) + ((sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 2)[$__range:15s])) or vector(0)) * 15)",
+          "expr": "((sum_over_time((count(count by (clave) (((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 0) or (l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 2)) and on() ((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50))))[$__range:15s]) or vector(0)) * 15) / count(count by (clave) (last_over_time(l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"}[$__range])))",
           "legendFormat": "A revisar",
           "instant": true,
           "range": false,
@@ -250,8 +250,23 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min((count(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) * $__range_s / 15) - (sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "expr": "clamp_min($__range_s - (((sum_over_time((count(count by (clave) ((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 1) and on() ((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50))))[$__range:15s]) or vector(0)) * 15) / count(count by (clave) (last_over_time(l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"}[$__range])))) - (((sum_over_time((count(count by (clave) (((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 0) or (l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"} == 2)) and on() ((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50))))[$__range:15s]) or vector(0)) * 15) / count(count by (clave) (last_over_time(l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"}[$__range])))), 0)",
           "legendFormat": "Sin datos",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "count(count by (clave) (last_over_time(l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"}[$__range])))",
+          "legendFormat": "Observaciones",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -281,7 +296,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "0",
+          "noValue": "Sin datos",
           "color": {
             "mode": "thresholds"
           },
@@ -298,7 +313,24 @@
           "unit": "dtdhms",
           "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -450,19 +482,6 @@
               "Value 1": "En estado",
               "Value 2": "Observado desde",
               "Value 3": "Prefijos"
-            },
-            "indexByName": {
-              "Atención": 0,
-              "Protocolo": 1,
-              "Router": 2,
-              "Vecino": 3,
-              "Interfaz o VRF": 4,
-              "VRF": 5,
-              "Estado nativo": 6,
-              "En estado": 7,
-              "Observado desde": 8,
-              "AS remoto": 9,
-              "Prefijos": 10
             }
           }
         },
@@ -471,18 +490,38 @@
           "options": {
             "include": {
               "names": [
-                "Atención",
                 "Protocolo",
                 "Router",
                 "Vecino",
-                "Interfaz o VRF",
-                "VRF",
                 "Estado nativo",
                 "En estado",
+                "Atención",
+                "VRF",
+                "Interfaz o VRF",
                 "Observado desde",
                 "AS remoto",
                 "Prefijos"
               ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {},
+            "indexByName": {
+              "Protocolo": 0,
+              "Router": 1,
+              "Vecino": 2,
+              "Estado nativo": 3,
+              "En estado": 4,
+              "Atención": 5,
+              "VRF": 6,
+              "Interfaz o VRF": 7,
+              "Observado desde": 8,
+              "AS remoto": 9,
+              "Prefijos": 10
             }
           }
         }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Corre dentro del contenedor, después de frrinit.sh start.
-# Si vtysh no ve ospfd ni bgpd, mata el watchfrr atascado (el PID 1 es sleep)
+# Si vtysh no ve ospfd ni bgpd, mata el watchfrr atascado (el PID 1 es arranque.sh)
 # y arranca FRR otra vez.
 frr_responde() {
   vtysh -c 'show daemons' 2>&1 | grep -Eq 'ospfd|bgpd'

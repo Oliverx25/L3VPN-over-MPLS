@@ -154,7 +154,21 @@ def edad(metrica: str) -> str:
     return f"((time() - {metrica}) < {FRESCURA})"
 
 
-def tarjeta_empresa(ident, titulo, empresa, color, x) -> dict:
+BFD_P1_P2 = 'l3vpn_bfd_estado{peer="10.0.24.1",interfaz="eth3"}'
+
+
+def bfd_p1_p2() -> str:
+    return f"{BFD_P1_P2}\nand on()\n{edad('l3vpn_bfd_muestra_timestamp_seconds')}"
+
+
+def camino_estado() -> str:
+    return (
+        "max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\n"
+        f"and\n{edad('l3vpn_camino_muestra_timestamp_seconds')}"
+    )
+
+
+def tarjeta_empresa(ident, titulo, empresa, x) -> dict:
     quien = "pc-a" if empresa == "A" else "pc-b"
     vrf = "CUST" if empresa == "A" else "CUST_B"
     panel = stat(
@@ -171,7 +185,7 @@ def tarjeta_empresa(ident, titulo, empresa, color, x) -> dict:
             "«Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. "
             "La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». "
             f"«Sin datos» es una muestra con más de {FRESCURA} s. "
-            "«Al menos» es el tiempo que este colector lleva viendo el estado actual. "
+            "«En este estado ≥» es el tiempo que este colector lleva viendo el estado actual. "
             "Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes."
         ),
         [
@@ -184,7 +198,7 @@ def tarjeta_empresa(ident, titulo, empresa, color, x) -> dict:
                     f"and on(empresa)\n"
                     f'((time() - l3vpn_servicio_muestra_timestamp_seconds{{empresa="{empresa}"}}) < {FRESCURA})'
                 ),
-                "Al menos",
+                "En este estado ≥",
                 True,
             ),
         ],
@@ -196,7 +210,7 @@ def tarjeta_empresa(ident, titulo, empresa, color, x) -> dict:
                     propiedad("unit", "ms"),
                     propiedad("decimals", 0),
                     propiedad("noValue", "—"),
-                    propiedad("color", {"mode": "fixed", "fixedColor": color}),
+                    propiedad("color", {"mode": "fixed", "fixedColor": NEUTRO}),
                 ],
             ),
             por_ref(
@@ -243,7 +257,8 @@ def camino_activo() -> dict:
             "Respaldo es PE1 → P2 → PE2, costo 70, salto 10.0.14.1, eth3. "
             "Otro camino conserva el salto y la interfaz reales: el costo 100 también sale por eth2 "
             "y en ese caso el recorrido es PE1 → P1 → PE2. La interfaz sola no identifica el camino. "
-            "Sin ruta no tiene costo. Sin datos es una muestra ausente, no una ruta retirada."
+            "Sin ruta no tiene costo. Sin datos es una muestra ausente, no una ruta retirada. "
+            "«En este estado ≥» es el tiempo que este colector lleva viendo la clase actual."
         ),
         [
             objetivo("A", estado, "{{extremo}} · {{siguiente_salto}} · {{interfaz}}", True),
@@ -253,7 +268,7 @@ def camino_activo() -> dict:
                 "(time() - l3vpn_camino_observado_desde_seconds)\n"
                 "and\n"
                 f"((time() - l3vpn_camino_muestra_timestamp_seconds) < {FRESCURA})",
-                "Al menos",
+                "En este estado ≥",
                 True,
             ),
         ],
@@ -328,10 +343,12 @@ def plano(ident, titulo, x, metrica, esperado, protocolo, descripcion) -> dict:
         3,
         descripcion,
         [
-            objetivo("A", cuenta_valor(metrica, 1), f"de {esperado}", True),
-            objetivo("B", cuenta_revisar(metrica), "a revisar", True),
+            objetivo("A", cuenta_valor(metrica, 1), "Operativas", True),
+            objetivo("B", cuenta_revisar(metrica), "A revisar", True),
         ],
         [
+            # Grafana antepone un espacio al sufijo: se lee «10 / 10».
+            por_ref("A", [propiedad("unit", f"suffix:/ {esperado}")]),
             por_ref(
                 "B",
                 [
@@ -380,28 +397,15 @@ def cronologia() -> dict:
             "Disponible, Sin respuesta, Empresa incorrecta, Establecido, Caído, Principal, Respaldo, "
             "Otro camino y Sin ruta. Un cambio a Respaldo con las dos sondas en Disponible es un corte "
             "del enlace en el que el servicio siguió. Si una sonda falla en ese intervalo, su fila dice "
-            "Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s."
+            "Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s. "
+            "La fila BFD es la observación de P1 hacia P2: vecino 10.0.24.1 por eth3."
         ),
     )
     panel["targets"] = [
         objetivo("A", servicio("A"), "Sucursal A", False),
         objetivo("B", servicio("B"), "Sucursal B", False),
-        objetivo(
-            "C",
-            "max without (enlace, peer, interfaz) (l3vpn_bfd_estado)\n"
-            "and\n"
-            f"((time() - l3vpn_bfd_muestra_timestamp_seconds) < {FRESCURA})",
-            "BFD P1 — P2",
-            False,
-        ),
-        objetivo(
-            "D",
-            "max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\n"
-            "and\n"
-            f"((time() - l3vpn_camino_muestra_timestamp_seconds) < {FRESCURA})",
-            "Camino de PE1",
-            False,
-        ),
+        objetivo("C", bfd_p1_p2(), "BFD P1 — P2", False),
+        objetivo("D", camino_estado(), "Camino de PE1", False),
     ]
     panel["options"] = {
         "mergeValues": True,
@@ -667,11 +671,14 @@ def duracion(ident, titulo, x, w, descripcion, objetivos) -> dict:
 def tiempos() -> list:
     nota = (
         "Cada muestra de 15 s suma 15 s al estado que tenía. "
-        "«Sin datos» son los huecos de 15 s en los que no llegó esa serie. "
-        "Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. "
+        f"Se aplica la misma frescura que en la cronología: una lectura con más de {FRESCURA} s "
+        "y los huecos cuentan como «Sin datos». "
         "La retención es de 6 h: una ventana más larga se queda sin historia."
     )
-    sonda = 'l3vpn_servicio_estado{{empresa="{empresa}"}}'
+    sonda_a = f"({servicio('A')})"
+    sonda_b = f"({servicio('B')})"
+    bfd = f"({bfd_p1_p2()})"
+    camino = f"({camino_estado()})"
     return [
         duracion(
             20,
@@ -680,10 +687,10 @@ def tiempos() -> list:
             6,
             nota,
             [
-                objetivo("A", segundos_de(sonda.format(empresa="A") + " == 1"), "Disponible", True),
-                objetivo("B", segundos_de(sonda.format(empresa="A") + " == 0"), "Sin respuesta", True),
-                objetivo("C", segundos_de(sonda.format(empresa="A") + " == 2"), "Empresa incorrecta", True),
-                objetivo("D", hueco_de(sonda.format(empresa="A"), 1), "Sin datos", True),
+                objetivo("A", segundos_de(sonda_a + " == 1"), "Disponible", True),
+                objetivo("B", segundos_de(sonda_a + " == 0"), "Sin respuesta", True),
+                objetivo("C", segundos_de(sonda_a + " == 2"), "Empresa incorrecta", True),
+                objetivo("D", hueco_de(sonda_a, 1), "Sin datos", True),
             ],
         ),
         duracion(
@@ -693,10 +700,10 @@ def tiempos() -> list:
             6,
             nota,
             [
-                objetivo("A", segundos_de(sonda.format(empresa="B") + " == 1"), "Disponible", True),
-                objetivo("B", segundos_de(sonda.format(empresa="B") + " == 0"), "Sin respuesta", True),
-                objetivo("C", segundos_de(sonda.format(empresa="B") + " == 2"), "Empresa incorrecta", True),
-                objetivo("D", hueco_de(sonda.format(empresa="B"), 1), "Sin datos", True),
+                objetivo("A", segundos_de(sonda_b + " == 1"), "Disponible", True),
+                objetivo("B", segundos_de(sonda_b + " == 0"), "Sin respuesta", True),
+                objetivo("C", segundos_de(sonda_b + " == 2"), "Empresa incorrecta", True),
+                objetivo("D", hueco_de(sonda_b, 1), "Sin datos", True),
             ],
         ),
         duracion(
@@ -704,12 +711,12 @@ def tiempos() -> list:
             "BFD P1–P2 en el intervalo",
             12,
             6,
-            "Solo la sesión 10.0.24.1 de P, interfaz eth3. "
-            "El tiempo en estado de cada vecino BFD está en el detalle, con el uptime nativo de FRR. " + nota,
+            "Solo la observación de P1 hacia P2: vecino 10.0.24.1, interfaz eth3. "
+            "Las seis observaciones BFD, con el uptime nativo de FRR, están en el detalle. " + nota,
             [
-                objetivo("A", segundos_de("l3vpn_bfd_estado == 1"), "Establecido", True),
-                objetivo("B", segundos_de("l3vpn_bfd_estado == 0"), "Caído", True),
-                objetivo("C", hueco_de("l3vpn_bfd_estado", 1), "Sin datos", True),
+                objetivo("A", segundos_de(bfd + " == 1"), "Establecido", True),
+                objetivo("B", segundos_de(bfd + " == 0"), "Caído", True),
+                objetivo("C", hueco_de(bfd, 1), "Sin datos", True),
             ],
         ),
         duracion(
@@ -719,11 +726,11 @@ def tiempos() -> list:
             6,
             "Principal, respaldo, otro camino y sin ruta, más los huecos. " + nota,
             [
-                objetivo("A", segundos_de("l3vpn_camino_estado == 1"), "Principal", True),
-                objetivo("B", segundos_de("l3vpn_camino_estado == 2"), "Respaldo", True),
-                objetivo("C", segundos_de("l3vpn_camino_estado == 3"), "Otro camino", True),
-                objetivo("D", segundos_de("l3vpn_camino_estado == 0"), "Sin ruta", True),
-                objetivo("E", hueco_de("l3vpn_camino_estado", 1), "Sin datos", True),
+                objetivo("A", segundos_de(camino + " == 1"), "Principal", True),
+                objetivo("B", segundos_de(camino + " == 2"), "Respaldo", True),
+                objetivo("C", segundos_de(camino + " == 3"), "Otro camino", True),
+                objetivo("D", segundos_de(camino + " == 0"), "Sin ruta", True),
+                objetivo("E", hueco_de(camino, 1), "Sin datos", True),
             ],
         ),
     ]
@@ -812,7 +819,7 @@ def rutas_vrf() -> dict:
         24,
         6,
         "Comparación de la misma red en CUST y CUST_B. "
-        "El salto y las etiquetas salen del JSON de FRR en cada muestra. "
+        "El salto y las etiquetas salen del JSON de FRR en cada muestra; cambian si FRR asigna otras. "
         "Si hay dos etiquetas, la primera es de transporte y la última de VPN. "
         "Un valor de un ensayo anterior no se reutiliza cuando FRR no lo trae.",
     )
@@ -845,14 +852,15 @@ def rutas_vrf() -> dict:
                     "salto_bgp": "Salto BGP",
                     "estado": "Estado",
                 },
+                # organize ordena por el nombre de entrada, antes de renombrar.
                 "indexByName": {
-                    "VRF": 0,
-                    "Estado": 1,
-                    "Siguiente salto": 2,
-                    "Interfaz": 3,
-                    "Etiqueta de transporte": 4,
-                    "Etiqueta VPN": 5,
-                    "Salto BGP": 6,
+                    "vrf": 0,
+                    "estado": 1,
+                    "etiqueta_transporte": 2,
+                    "etiqueta_vpn": 3,
+                    "salto_bgp": 4,
+                    "siguiente_salto": 5,
+                    "interfaz": 6,
                 },
             },
         },
@@ -884,7 +892,7 @@ def tablero() -> dict:
     nota_ospf = (
         f"Operativas sobre {OSPF_VISTAS}. Cada adyacencia se cuenta una vez por extremo: "
         "PE1 ve a P1 y P2, PE2 ve a P1 y P2, P1 ve a PE1, PE2 y P2, P2 ve a PE1, PE2 y P1. "
-        "«a revisar» suma las que no están en Full, las ausentes y las sin datos. "
+        "«A revisar» suma las que no están en Full, las ausentes y las sin datos. "
         "Un vecino que deja de aparecer no reduce el denominador. Un clic abre el detalle de OSPF."
     )
     nota_ldp = (
@@ -910,8 +918,8 @@ def tablero() -> dict:
             "La topología completa sigue en TopoViewer y los paquetes en Wireshark."
         ),
         [
-            tarjeta_empresa(2, "Sucursal A", "A", VERDE_A, 0),
-            tarjeta_empresa(3, "Sucursal B", "B", NARANJA_B, 7),
+            tarjeta_empresa(2, "Sucursal A", "A", 0),
+            tarjeta_empresa(3, "Sucursal B", "B", 7),
             camino_activo(),
             plano(5, "OSPF", 0, "l3vpn_ospf_vecino", OSPF_VISTAS, "OSPF", nota_ospf),
             plano(14, "LDP", 6, "l3vpn_ldp_sesion", LDP_VISTAS, "LDP", nota_ldp),
@@ -955,6 +963,70 @@ def filtro_sesion(metrica: str) -> str:
         "and ignoring (protocolo, router, vecino, interfaz, vrf, estado, as_remoto, atencion, inventario, clave)\n"
         f"((time() - l3vpn_detalle_muestra_timestamp_seconds) < {FRESCURA})"
     )
+
+
+INVENTARIO_FILTRADO = 'l3vpn_sesion_estado{protocolo=~"$protocolo",router=~"$router",vrf=~"$vrf",inventario="si"}'
+
+
+def observaciones() -> str:
+    """Observaciones distintas del filtro en el intervalo, por la etiqueta estable clave."""
+    return f"count(count by (clave) (last_over_time({INVENTARIO_FILTRADO}[$__range])))"
+
+
+def media_por_sesion(condicion: str) -> str:
+    """Segundos medios por observación en los que se cumple la condición.
+
+    Cada punto de la cuadrícula de 15 s cuenta una vez cada clave que cumple
+    la condición con una lectura fresca. Una clave cuyo estado nativo cambia
+    sigue siendo la misma observación.
+    """
+    fresca = f"on() {edad('l3vpn_detalle_muestra_timestamp_seconds')}"
+    por_paso = f"count(count by (clave) (({condicion}) and {fresca}))"
+    return f"((sum_over_time(({por_paso})[$__range:15s]) or vector(0)) * 15) / {observaciones()}"
+
+
+def tiempo_medio() -> dict:
+    sesion = INVENTARIO_FILTRADO
+    operativo = media_por_sesion(f"{sesion} == 1")
+    revisar = media_por_sesion(f"({sesion} == 0) or ({sesion} == 2)")
+    panel = duracion(
+        3,
+        "Tiempo medio por sesión en el intervalo",
+        0,
+        24,
+        "Promedio por observación del filtro, en tiempo de reloj: las tres duraciones suman la ventana. "
+        "Con todo sano durante 15 min se lee Operativo 00:15:00, sea una sesión o treinta y una. "
+        "Cada punto de una cuadrícula común de 15 s suma 15 s al estado de cada observación. "
+        "Operativo es el valor 1. A revisar son los valores 0 (no operativa) y 2 (vecino ausente). "
+        f"Sin datos es el valor 3, una lectura con más de {FRESCURA} s o un hueco. "
+        "Observaciones cuenta las claves distintas que aparecieron en el intervalo: "
+        "un vecino que cae y vuelve sigue siendo una observación.",
+        [
+            objetivo("A", operativo, "Operativo", True),
+            objetivo("B", revisar, "A revisar", True),
+            objetivo("C", f"clamp_min($__range_s - ({operativo}) - ({revisar}), 0)", "Sin datos", True),
+            objetivo("D", observaciones(), "Observaciones", True),
+        ],
+    )
+    panel["fieldConfig"]["defaults"]["noValue"] = "Sin datos"
+    panel["fieldConfig"]["overrides"] = [por_ref("D", [propiedad("unit", "none"), propiedad("decimals", 0)])]
+    panel["gridPos"] = {"h": 4, "w": 24, "x": 0, "y": 0}
+    return panel
+
+
+COLUMNAS_SESION = [
+    "Protocolo",
+    "Router",
+    "Vecino",
+    "Estado nativo",
+    "En estado",
+    "Atención",
+    "VRF",
+    "Interfaz o VRF",
+    "Observado desde",
+    "AS remoto",
+    "Prefijos",
+]
 
 
 def tablero_detalle() -> dict:
@@ -1062,39 +1134,16 @@ def tablero_detalle() -> dict:
                     "Value 2": "Observado desde",
                     "Value 3": "Prefijos",
                 },
-                "indexByName": {
-                    "Atención": 0,
-                    "Protocolo": 1,
-                    "Router": 2,
-                    "Vecino": 3,
-                    "Interfaz o VRF": 4,
-                    "VRF": 5,
-                    "Estado nativo": 6,
-                    "En estado": 7,
-                    "Observado desde": 8,
-                    "AS remoto": 9,
-                    "Prefijos": 10,
-                },
             },
         },
+        {"id": "filterFieldsByName", "options": {"include": {"names": COLUMNAS_SESION}}},
+        # Tras unir y renombrar, los nombres de entrada ya son los visibles.
         {
-            "id": "filterFieldsByName",
+            "id": "organize",
             "options": {
-                "include": {
-                    "names": [
-                        "Atención",
-                        "Protocolo",
-                        "Router",
-                        "Vecino",
-                        "Interfaz o VRF",
-                        "VRF",
-                        "Estado nativo",
-                        "En estado",
-                        "Observado desde",
-                        "AS remoto",
-                        "Prefijos",
-                    ]
-                }
+                "excludeByName": {},
+                "renameByName": {},
+                "indexByName": {nombre: indice for indice, nombre in enumerate(COLUMNAS_SESION)},
             },
         },
     ]
@@ -1136,56 +1185,13 @@ def tablero_detalle() -> dict:
             por_nombre("Prefijos", [propiedad("decimals", 0)]),
         ],
     }
-    cobertura = duracion(
-        3,
-        "Tiempo del filtro en el intervalo",
-        0,
-        24,
-        "Suma el tiempo de las filas, no es el reloj de pared. "
-        "Diez filas durante quince minutos son dos horas y media. "
-        "Operativo es el valor 1. A revisar suma el valor 0 y el vecino ausente. "
-        "Sin datos son los huecos de 15 s de esas filas. "
-        "La cobertura es (operativo + a revisar) dividido por filas que aparecieron en el intervalo, por la duración del intervalo.",
-        [
-            objetivo(
-                "A",
-                segundos_de('l3vpn_sesion_estado{protocolo=~"$protocolo",router=~"$router",vrf=~"$vrf",inventario="si"} == 1'),
-                "Operativo",
-                True,
-            ),
-            objetivo(
-                "B",
-                "("
-                + segundos_de(
-                    'l3vpn_sesion_estado{protocolo=~"$protocolo",router=~"$router",vrf=~"$vrf",inventario="si"} == 0'
-                )
-                + ") + ("
-                + segundos_de(
-                    'l3vpn_sesion_estado{protocolo=~"$protocolo",router=~"$router",vrf=~"$vrf",inventario="si"} == 2'
-                )
-                + ")",
-                "A revisar",
-                True,
-            ),
-            objetivo(
-                "C",
-                "clamp_min("
-                "(count(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) * $__range_s / 15)"
-                " - (sum(count_over_time((l3vpn_sesion_estado{protocolo=~\"$protocolo\",router=~\"$router\",vrf=~\"$vrf\",inventario=\"si\"})[$__range:15s])) or vector(0))"
-                ", 0) * 15",
-                "Sin datos",
-                True,
-            ),
-        ],
-    )
-    cobertura["gridPos"] = {"h": 4, "w": 24, "x": 0, "y": 0}
     return envoltura(
         "l3vpn-detalle",
         "Detalle de protocolos",
         "Filtro por protocolo, router y VRF. Las anomalías quedan arriba. "
         "OSPF y LDP se cuentan por extremo. BFD lista los vecinos configurados, también por extremo. "
         "La sesión LDP no es el estado físico del enlace.",
-        [cobertura, tabla_panel],
+        [tiempo_medio(), tabla_panel],
         [enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion?${__url_time_range}")],
         [
             variable("protocolo", "Protocolo", "OSPF,LDP,VPNv4,eBGP,BFD"),
@@ -1209,6 +1215,16 @@ def serie_recurso(ident, titulo, y, consulta, unidad, nota) -> dict:
         120000,
     )
     panel["gridPos"]["w"] = 24
+    panel["options"]["legend"] = {
+        "displayMode": "table",
+        "placement": "right",
+        "showLegend": True,
+        "calcs": ["lastNotNull", "max"],
+        "sortBy": "Last *",
+        "sortDesc": True,
+    }
+    panel["options"]["tooltip"] = {"mode": "multi", "sort": "desc"}
+    panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 0
     return panel
 
 
@@ -1222,7 +1238,8 @@ def tablero_recursos() -> dict:
         8,
         4,
         "Porcentaje de todos los núcleos de la máquina virtual. "
-        "100 % significa que los cuatro núcleos están ocupados, no un solo núcleo. "
+        "100 % significa que el total de vCPU está ocupado, no un solo núcleo. "
+        "El filtro «Grupo» no cambia esta tarjeta. "
         "Sale de /proc/stat del invitado. El tiempo de espera de disco cuenta como ocupado. "
         f"La pasada es de 45 s y una muestra con más de {FRESCURA_RECURSOS} s se muestra como Sin datos.",
         [objetivo("A", f"l3vpn_vm_cpu_porcentaje and {fresco}", "todos los núcleos", True)],
@@ -1261,11 +1278,9 @@ def tablero_recursos() -> dict:
     nota["options"] = {
         "mode": "markdown",
         "content": (
-            "La CPU de un contenedor usa la misma cuenta que `docker stats`: **100 % es un núcleo**. "
-            "Por eso un router puede pasar de 100 % sin que la VM esté al límite.\n\n"
-            "La memoria del contenedor está en MiB y resta la caché inactiva cuando Docker la informa. "
-            "Routers, aplicaciones y monitoreo van en el nombre de la serie. "
-            "Esta pasada es de 45 s y no espera a las sondas de 15 s."
+            "**Contenedor:** 100 % de CPU = 1 núcleo, como `docker stats`.  \n"
+            "**VM:** 100 % = el total de vCPU.  \n"
+            "RAM en MiB. Muestreo cada 45 s."
         ),
     }
     return envoltura(
@@ -1280,23 +1295,24 @@ def tablero_recursos() -> dict:
                 4,
                 "CPU por contenedor",
                 4,
-                f"l3vpn_contenedor_cpu_porcentaje and ignoring (contenedor, grupo, papel) {fresco}",
+                f'l3vpn_contenedor_cpu_porcentaje{{grupo=~"$grupo"}} and ignoring (contenedor, grupo, papel) {fresco}',
                 "percent",
-                "100 % es un núcleo, como docker stats. routers, aplicacion y monitoreo identifican el papel.",
+                "100 % es un núcleo, como docker stats. El filtro «Grupo» elige router, aplicacion o monitoreo.",
             ),
             serie_recurso(
                 5,
                 "Memoria por contenedor, MiB",
                 12,
-                f"l3vpn_contenedor_memoria_mib and ignoring (contenedor, grupo, papel) {fresco}",
+                f'l3vpn_contenedor_memoria_mib{{grupo=~"$grupo"}} and ignoring (contenedor, grupo, papel) {fresco}',
                 "none",
-                "MiB por contenedor, sin reescalar. No es la memoria de la VM.",
+                "MiB por contenedor, sin reescalar. No es la memoria de la VM. El filtro «Grupo» se aplica aquí.",
             ),
         ],
         [
             enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion?${__url_time_range}"),
             enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle?${__url_time_range}"),
         ],
+        [variable("grupo", "Grupo", "router,aplicacion,monitoreo")],
         refresco="30s",
     )
 

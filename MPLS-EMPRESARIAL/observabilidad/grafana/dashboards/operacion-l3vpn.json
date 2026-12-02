@@ -76,7 +76,7 @@
       "id": 2,
       "type": "stat",
       "title": "Sucursal A",
-      "description": "Sonda de pc-a hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «Al menos» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
+      "description": "Sonda de pc-a hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «En este estado ≥» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -127,7 +127,7 @@
           },
           "editorMode": "code",
           "expr": "(time() - l3vpn_servicio_observado_desde_seconds{empresa=\"A\"})\nand on(empresa)\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)",
-          "legendFormat": "Al menos",
+          "legendFormat": "En este estado ≥",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -232,7 +232,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#1b8a5a"
+                  "fixedColor": "#546e7a"
                 }
               }
             ]
@@ -271,7 +271,7 @@
       "id": 3,
       "type": "stat",
       "title": "Sucursal B",
-      "description": "Sonda de pc-b hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST_B. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «Al menos» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
+      "description": "Sonda de pc-b hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF CUST_B. A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». «Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». «Sin datos» es una muestra con más de 50 s. «En este estado ≥» es el tiempo que este colector lleva viendo el estado actual. Un reinicio del colector vuelve a empezar ese reloj; no es el tiempo real si el estado venía de antes.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -322,7 +322,7 @@
           },
           "editorMode": "code",
           "expr": "(time() - l3vpn_servicio_observado_desde_seconds{empresa=\"B\"})\nand on(empresa)\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)",
-          "legendFormat": "Al menos",
+          "legendFormat": "En este estado ≥",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -427,7 +427,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#c45c26"
+                  "fixedColor": "#546e7a"
                 }
               }
             ]
@@ -466,7 +466,7 @@
       "id": 4,
       "type": "stat",
       "title": "Camino de PE1 a PE2",
-      "description": "Ruta OSPF instalada en PE1 hacia 10.255.255.3/32. Principal es PE1 → P1 → P2 → PE2, costo 30, salto 10.0.12.1, eth2. Respaldo es PE1 → P2 → PE2, costo 70, salto 10.0.14.1, eth3. Otro camino conserva el salto y la interfaz reales: el costo 100 también sale por eth2 y en ese caso el recorrido es PE1 → P1 → PE2. La interfaz sola no identifica el camino. Sin ruta no tiene costo. Sin datos es una muestra ausente, no una ruta retirada.",
+      "description": "Ruta OSPF instalada en PE1 hacia 10.255.255.3/32. Principal es PE1 → P1 → P2 → PE2, costo 30, salto 10.0.12.1, eth2. Respaldo es PE1 → P2 → PE2, costo 70, salto 10.0.14.1, eth3. Otro camino conserva el salto y la interfaz reales: el costo 100 también sale por eth2 y en ese caso el recorrido es PE1 → P1 → PE2. La interfaz sola no identifica el camino. Sin ruta no tiene costo. Sin datos es una muestra ausente, no una ruta retirada. «En este estado ≥» es el tiempo que este colector lleva viendo la clase actual.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -517,7 +517,7 @@
           },
           "editorMode": "code",
           "expr": "(time() - l3vpn_camino_observado_desde_seconds)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
-          "legendFormat": "Al menos",
+          "legendFormat": "En este estado ≥",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -710,7 +710,7 @@
       "id": 5,
       "type": "stat",
       "title": "OSPF",
-      "description": "Operativas sobre 10. Cada adyacencia se cuenta una vez por extremo: PE1 ve a P1 y P2, PE2 ve a P1 y P2, P1 ve a PE1, PE2 y P2, P2 ve a PE1, PE2 y P1. «a revisar» suma las que no están en Full, las ausentes y las sin datos. Un vecino que deja de aparecer no reduce el denominador. Un clic abre el detalle de OSPF.",
+      "description": "Operativas sobre 10. Cada adyacencia se cuenta una vez por extremo: PE1 ve a P1 y P2, PE2 ve a P1 y P2, P1 ve a PE1, PE2 y P2, P2 ve a PE1, PE2 y P1. «A revisar» suma las que no están en Full, las ausentes y las sin datos. Un vecino que deja de aparecer no reduce el denominador. Un clic abre el detalle de OSPF.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -731,7 +731,7 @@
           },
           "editorMode": "code",
           "expr": "(count((l3vpn_ospf_vecino{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "de 10",
+          "legendFormat": "Operativas",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -746,7 +746,7 @@
           },
           "editorMode": "code",
           "expr": "((count((l3vpn_ospf_vecino{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ospf_vecino{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ospf_vecino{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ospf_vecino{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "a revisar",
+          "legendFormat": "A revisar",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -811,6 +811,18 @@
           {
             "matcher": {
               "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/ 10"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
               "options": "B"
             },
             "properties": [
@@ -866,7 +878,7 @@
           },
           "editorMode": "code",
           "expr": "(count((l3vpn_ldp_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "de 10",
+          "legendFormat": "Operativas",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -881,7 +893,7 @@
           },
           "editorMode": "code",
           "expr": "((count((l3vpn_ldp_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ldp_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ldp_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ldp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "a revisar",
+          "legendFormat": "A revisar",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -946,6 +958,18 @@
           {
             "matcher": {
               "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/ 10"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
               "options": "B"
             },
             "properties": [
@@ -1001,7 +1025,7 @@
           },
           "editorMode": "code",
           "expr": "(count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "de 1",
+          "legendFormat": "Operativas",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -1016,7 +1040,7 @@
           },
           "editorMode": "code",
           "expr": "((count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_vpnv4_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_vpnv4_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "a revisar",
+          "legendFormat": "A revisar",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -1081,6 +1105,18 @@
           {
             "matcher": {
               "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/ 1"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
               "options": "B"
             },
             "properties": [
@@ -1136,7 +1172,7 @@
           },
           "editorMode": "code",
           "expr": "(count((l3vpn_ebgp_sesion{inventario=\"si\"} == 1) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or (count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) * 0))\nand count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "de 4",
+          "legendFormat": "Operativas",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -1151,7 +1187,7 @@
           },
           "editorMode": "code",
           "expr": "((count((l3vpn_ebgp_sesion{inventario=\"si\"} == 0) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ebgp_sesion{inventario=\"si\"} == 2) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0)) + (count((l3vpn_ebgp_sesion{inventario=\"si\"} == 3) * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1)) or vector(0))) and count(l3vpn_ebgp_sesion{inventario=\"si\"} * on() group_left() (((time() - l3vpn_detalle_muestra_timestamp_seconds) < bool 50) == 1))",
-          "legendFormat": "a revisar",
+          "legendFormat": "A revisar",
           "instant": true,
           "range": false,
           "interval": "15s",
@@ -1216,6 +1252,18 @@
           {
             "matcher": {
               "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/ 4"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
               "options": "B"
             },
             "properties": [
@@ -1250,7 +1298,7 @@
       "id": 6,
       "type": "state-timeline",
       "title": "Servicio, BFD y camino",
-      "description": "Las cuatro filas comparten el eje. El texto y el color son los de las tarjetas: Disponible, Sin respuesta, Empresa incorrecta, Establecido, Caído, Principal, Respaldo, Otro camino y Sin ruta. Un cambio a Respaldo con las dos sondas en Disponible es un corte del enlace en el que el servicio siguió. Si una sonda falla en ese intervalo, su fila dice Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s.",
+      "description": "Las cuatro filas comparten el eje. El texto y el color son los de las tarjetas: Disponible, Sin respuesta, Empresa incorrecta, Establecido, Caído, Principal, Respaldo, Otro camino y Sin ruta. Un cambio a Respaldo con las dos sondas en Disponible es un corte del enlace en el que el servicio siguió. Si una sonda falla en ese intervalo, su fila dice Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s. La fila BFD es la observación de P1 hacia P2: vecino 10.0.24.1 por eth3.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1300,7 +1348,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max without (enlace, peer, interfaz) (l3vpn_bfd_estado)\nand\n((time() - l3vpn_bfd_muestra_timestamp_seconds) < 50)",
+          "expr": "l3vpn_bfd_estado{peer=\"10.0.24.1\",interfaz=\"eth3\"}\nand on()\n((time() - l3vpn_bfd_muestra_timestamp_seconds) < 50)",
           "legendFormat": "BFD P1 — P2",
           "instant": false,
           "range": true,
@@ -1523,7 +1571,7 @@
       "id": 20,
       "type": "stat",
       "title": "Sucursal A en el intervalo",
-      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. Se aplica la misma frescura que en la cronología: una lectura con más de 50 s y los huecos cuentan como «Sin datos». La retención es de 6 h: una ventana más larga se queda sin historia.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1543,7 +1591,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"A\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)) == 1)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Disponible",
           "instant": true,
           "range": false,
@@ -1558,7 +1606,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 0)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"A\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)) == 0)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Sin respuesta",
           "instant": true,
           "range": false,
@@ -1573,7 +1621,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"} == 2)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"A\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)) == 2)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Empresa incorrecta",
           "instant": true,
           "range": false,
@@ -1588,7 +1636,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_servicio_estado{empresa=\"A\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time(((l3vpn_servicio_estado{empresa=\"A\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"A\"}) < 50)))[$__range:15s])) or vector(0)), 0) * 15",
           "legendFormat": "Sin datos",
           "instant": true,
           "range": false,
@@ -1643,7 +1691,7 @@
       "id": 21,
       "type": "stat",
       "title": "Sucursal B en el intervalo",
-      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "description": "Cada muestra de 15 s suma 15 s al estado que tenía. Se aplica la misma frescura que en la cronología: una lectura con más de 50 s y los huecos cuentan como «Sin datos». La retención es de 6 h: una ventana más larga se queda sin historia.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1663,7 +1711,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 1)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"B\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)) == 1)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Disponible",
           "instant": true,
           "range": false,
@@ -1678,7 +1726,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 0)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"B\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)) == 0)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Sin respuesta",
           "instant": true,
           "range": false,
@@ -1693,7 +1741,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"} == 2)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_servicio_estado{empresa=\"B\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)) == 2)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Empresa incorrecta",
           "instant": true,
           "range": false,
@@ -1708,7 +1756,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_servicio_estado{empresa=\"B\"})[$__range:15s])) or vector(0)), 0) * 15",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time(((l3vpn_servicio_estado{empresa=\"B\"}\nand\n((time() - l3vpn_servicio_muestra_timestamp_seconds{empresa=\"B\"}) < 50)))[$__range:15s])) or vector(0)), 0) * 15",
           "legendFormat": "Sin datos",
           "instant": true,
           "range": false,
@@ -1763,7 +1811,7 @@
       "id": 22,
       "type": "stat",
       "title": "BFD P1–P2 en el intervalo",
-      "description": "Solo la sesión 10.0.24.1 de P, interfaz eth3. El tiempo en estado de cada vecino BFD está en el detalle, con el uptime nativo de FRR. Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "description": "Solo la observación de P1 hacia P2: vecino 10.0.24.1, interfaz eth3. Las seis observaciones BFD, con el uptime nativo de FRR, están en el detalle. Cada muestra de 15 s suma 15 s al estado que tenía. Se aplica la misma frescura que en la cronología: una lectura con más de 50 s y los huecos cuentan como «Sin datos». La retención es de 6 h: una ventana más larga se queda sin historia.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1783,7 +1831,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_bfd_estado == 1)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_bfd_estado{peer=\"10.0.24.1\",interfaz=\"eth3\"}\nand on()\n((time() - l3vpn_bfd_muestra_timestamp_seconds) < 50)) == 1)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Establecido",
           "instant": true,
           "range": false,
@@ -1798,7 +1846,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_bfd_estado == 0)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((l3vpn_bfd_estado{peer=\"10.0.24.1\",interfaz=\"eth3\"}\nand on()\n((time() - l3vpn_bfd_muestra_timestamp_seconds) < 50)) == 0)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Caído",
           "instant": true,
           "range": false,
@@ -1813,7 +1861,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_bfd_estado)[$__range:15s])) or vector(0)), 0) * 15",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time(((l3vpn_bfd_estado{peer=\"10.0.24.1\",interfaz=\"eth3\"}\nand on()\n((time() - l3vpn_bfd_muestra_timestamp_seconds) < 50)))[$__range:15s])) or vector(0)), 0) * 15",
           "legendFormat": "Sin datos",
           "instant": true,
           "range": false,
@@ -1868,7 +1916,7 @@
       "id": 23,
       "type": "stat",
       "title": "Camino de PE1 en el intervalo",
-      "description": "Principal, respaldo, otro camino y sin ruta, más los huecos. Cada muestra de 15 s suma 15 s al estado que tenía. «Sin datos» son los huecos de 15 s en los que no llegó esa serie. Prometheus puede rellenar un hueco menor de 60 s con la muestra anterior; ese tramo no se ve como hueco. La retención es de 6 h: una ventana más larga se queda sin historia.",
+      "description": "Principal, respaldo, otro camino y sin ruta, más los huecos. Cada muestra de 15 s suma 15 s al estado que tenía. Se aplica la misma frescura que en la cronología: una lectura con más de 50 s y los huecos cuentan como «Sin datos». La retención es de 6 h: una ventana más larga se queda sin historia.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1888,7 +1936,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_camino_estado == 1)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)) == 1)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Principal",
           "instant": true,
           "range": false,
@@ -1903,7 +1951,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_camino_estado == 2)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)) == 2)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Respaldo",
           "instant": true,
           "range": false,
@@ -1918,7 +1966,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_camino_estado == 3)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)) == 3)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Otro camino",
           "instant": true,
           "range": false,
@@ -1933,7 +1981,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(count_over_time((l3vpn_camino_estado == 0)[$__range:15s])) or vector(0)) * 15",
+          "expr": "(sum(count_over_time(((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)) == 0)[$__range:15s])) or vector(0)) * 15",
           "legendFormat": "Sin ruta",
           "instant": true,
           "range": false,
@@ -1948,7 +1996,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time((l3vpn_camino_estado)[$__range:15s])) or vector(0)), 0) * 15",
+          "expr": "clamp_min((1 * $__range_s / 15) - (sum(count_over_time(((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado)\nand\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)))[$__range:15s])) or vector(0)), 0) * 15",
           "legendFormat": "Sin datos",
           "instant": true,
           "range": false,
@@ -2863,7 +2911,7 @@
       "id": 40,
       "type": "table",
       "title": "Ruta 10.20.20.0/24 en PE1",
-      "description": "Comparación de la misma red en CUST y CUST_B. El salto y las etiquetas salen del JSON de FRR en cada muestra. Si hay dos etiquetas, la primera es de transporte y la última de VPN. Un valor de un ensayo anterior no se reutiliza cuando FRR no lo trae.",
+      "description": "Comparación de la misma red en CUST y CUST_B. El salto y las etiquetas salen del JSON de FRR en cada muestra; cambian si FRR asigna otras. Si hay dos etiquetas, la primera es de transporte y la última de VPN. Un valor de un ensayo anterior no se reutiliza cuando FRR no lo trae.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2933,13 +2981,13 @@
               "estado": "Estado"
             },
             "indexByName": {
-              "VRF": 0,
-              "Estado": 1,
-              "Siguiente salto": 2,
-              "Interfaz": 3,
-              "Etiqueta de transporte": 4,
-              "Etiqueta VPN": 5,
-              "Salto BGP": 6
+              "vrf": 0,
+              "estado": 1,
+              "etiqueta_transporte": 2,
+              "etiqueta_vpn": 3,
+              "salto_bgp": 4,
+              "siguiente_salto": 5,
+              "interfaz": 6
             }
           }
         }

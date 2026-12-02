@@ -2,7 +2,7 @@
 
 Un operador con dos puntos de presencia transporta a dos empresas. Cada empresa tiene una sucursal y un centro de datos. Las dos usan las mismas direcciones de LAN. Durante la exposición se puede cortar un enlace del camino principal y mostrar que el pedido sigue llegando por el respaldo.
 
-Este directorio es la variante desplegable de [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md). Cubre las fases 1 a 5: LAN reales, dos VRF, un segundo P, eBGP con filtro de prefijos y BFD en el camino principal. La referencia de cinco nodos sigue en [MPLS-CORP](../MPLS-CORP/README.md). Los comandos y el resultado de cada prueba están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md).
+El laboratorio está terminado: LAN reales, dos VRF, un segundo P, eBGP con filtro de prefijos, BFD en el camino principal y un tablero Grafana. [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md) describe el resultado final y cómo se prueba. La referencia de cinco nodos sigue en [MPLS-CORP](../MPLS-CORP/README.md). Los casos de prueba paso a paso, los scripts y los resultados medidos están en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md). Las siglas y la lectura de cada archivo están en [GLOSARIO_Y_EXPLICACION.md](GLOSARIO_Y_EXPLICACION.md).
 
 ## Qué demuestra
 
@@ -87,22 +87,27 @@ Los CE, los PE y la última milla de cada sede siguen teniendo un solo enlace. L
 
 | Archivo | Qué aporta |
 | --- | --- |
-| [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml) | Doce nodos, enlaces, VRF, sysctl MPLS y el arranque de la API |
+| [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml) | Doce nodos, trece enlaces, montajes, sysctl MPLS y `arranque.sh` como proceso principal |
 | [`configs/pe1/frr.conf`](configs/pe1/frr.conf) | OSPF con costos, LDP, BFD en `eth2`, eBGP por VRF y VPNv4 |
 | [`configs/pe2/frr.conf`](configs/pe2/frr.conf) | El otro extremo. Acepta el `/32` exclusivo de B |
 | [`configs/p/frr.conf`](configs/p/frr.conf) | P1. OSPF, LDP y BFD en el camino principal |
 | [`configs/p2/frr.conf`](configs/p2/frr.conf) | P2. Sin BGP. BFD en `eth1` y `eth2` |
 | `configs/ce1/`, `configs/ce2/`, `configs/ce-b1/`, `configs/ce-b2/` | eBGP del cliente. Cada CE anuncia solo su prefijo |
 | `configs/*/daemons` | En el núcleo: `ospfd`, `ldpd`, `bfdd` y `bgpd` en los PE. En los CE, solo `bgpd` |
-| [`scripts/arranque.sh`](scripts/arranque.sh) | Proceso principal de cada nodo. Espera los cables y aplica VRF, IP, FRR o la API. Lo repite si el cable se recrea |
+| [`scripts/arranque.sh`](scripts/arranque.sh) | Proceso principal de cada nodo. Espera los cables y aplica VRF, IP, FRR o la API. Lo repite cada 2 s, así que `ip link set down` no sirve para cortar un enlace |
+| [`scripts/esperar-frr.sh`](scripts/esperar-frr.sh) | Dentro de cada router, reinicia FRR si `vtysh` no ve los procesos tras el arranque |
 | [`scripts/vigilar-enlaces.sh`](scripts/vigilar-enlaces.sh) | En el host, vuelve a aplicar la topología cuando Docker reinicia un nodo o la VM |
+| [`scripts/mpls-empresa.service`](scripts/mpls-empresa.service) | Unidad systemd que mantiene `vigilar-enlaces.sh` corriendo |
 | [`scripts/asegurar-frr.sh`](scripts/asegurar-frr.sh) | Vuelve a arrancar FRR si `vtysh` no conecta |
 | [`scripts/ensayo-bfd.sh`](scripts/ensayo-bfd.sh) | Compara OSPF solo con OSPF+BFD usando `netem` |
 | [`apps/pedidos/server.py`](apps/pedidos/server.py) | `GET /salud`, `POST /pedidos`, `GET /pedidos/{folio}`. SQLite e idempotencia |
 | [`apps/pedidos/cliente.py`](apps/pedidos/cliente.py) | Cliente que fija el origen en `10.10.10.10` |
 | [`observabilidad/`](observabilidad/README.md) | Grafana, Prometheus y el colector. Se levantan aparte de la L3VPN |
-| [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Despliegue, pruebas y el tablero |
-| [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md) | Fases 4 y 5, guion de defensa y criterio de cada fase |
+| [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Scripts, despliegue, casos CP-01 a CP-16, qué mirar en Grafana y resultados medidos |
+| [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md) | Laboratorio terminado, fases implementadas, método de prueba y guion de defensa |
+| [GLOSARIO_Y_EXPLICACION.md](GLOSARIO_Y_EXPLICACION.md) | Fundamentos, bytes de la trama, recorrido de un pedido, siglas y lectura de cada archivo |
+
+Los `frr.conf`, los `daemons` y el YAML llevan comentarios en cada bloque principal.
 
 El contenedor se llama `clab-mpls-empresa-<nodo>`. La empresa de cada servidor sale de la variable `EMPRESA`. Un alta nueva responde HTTP 201 con `empresa`, `folio` y `solicitud`. La misma clave de idempotencia devuelve el mismo folio.
 
@@ -118,12 +123,23 @@ docker compose -f observabilidad/compose.yml up -d
 
 El segundo comando levanta Grafana en `127.0.0.1:3000`. No hace falta para que la VPN reenvíe tráfico, y `docker compose -f observabilidad/compose.yml down` la quita sin apagar los nodos.
 
-El primer hito de aplicación es un alta desde `pc-a` que el servidor registra con origen `10.10.10.10` y empresa `A`. El hito de aislamiento es repetir la misma URL desde `pc-b` y obtener empresa `B` y otro folio. El hito de núcleo es ver en PE1 la loopback de PE2 por P1, con métrica 30, y el cambio a métrica 70 cuando se apaga el enlace P1–P2.
+El primer hito de aplicación es un alta desde `pc-a` que el servidor registra con origen `10.10.10.10` y empresa `A`. El hito de aislamiento es repetir la misma URL desde `pc-b` y obtener empresa `B` y otro folio. El hito de núcleo es ver en PE1 la loopback de PE2 por P1, con métrica 30, y el cambio a métrica 70 cuando se corta el enlace P1–P2 con `netem` (caso CP-11 de la guía).
 
 ```bash
+sudo containerlab tools netem set -t mpls-empresa.clab.yml -n p -i eth3 --loss 100
+sudo containerlab tools netem set -t mpls-empresa.clab.yml -n p2 -i eth1 --loss 100
+# ... observar ...
+sudo containerlab tools netem reset -t mpls-empresa.clab.yml -n p -i eth3
+sudo containerlab tools netem reset -t mpls-empresa.clab.yml -n p2 -i eth1
+```
+
+Para apagar el laboratorio, detén primero el servicio que lo vuelve a desplegar:
+
+```bash
+sudo systemctl stop mpls-empresa
 sudo containerlab destroy -t mpls-empresa.clab.yml --cleanup
 ```
 
 ## Acceso y detección
 
-Cada CE habla eBGP dentro de la VRF de su empresa y un `route-map` deja pasar solo el prefijo contratado. Los `/31` de acceso no se exportan. BFD está en los tres enlaces del camino principal para que una pérdida total se note antes del dead interval de OSPF. El ensayo está en la sección 9 de la guía.
+Cada CE habla eBGP dentro de la VRF de su empresa y un `route-map` deja pasar solo el prefijo contratado. Los `/31` de acceso no se exportan. BFD está en los tres enlaces del camino principal para que una pérdida total se note antes del dead interval de OSPF. El ensayo es el caso CP-14 de la guía: con BFD el cambio de ruta tardó 1 051 ms, frente a 32 563 ms con OSPF solo.

@@ -137,13 +137,14 @@ MPLS-CORP/
 
 MPLS-EMPRESARIAL/
   README.md                      Qué es la red de dos empresas
-  GLOSARIO_Y_EXPLICACION.md      Protocolos, archivos y recorrido del pedido
-  GUIA_EJECUCION_Y_PRUEBAS.md    Despliegue, pruebas y resultados esperados
-  PLAN_MPLS_EMPRESARIAL.md       Diseño por fases, defensa y trabajo siguiente
+  GLOSARIO_Y_EXPLICACION.md      Protocolos, siglas y lectura de cada archivo
+  GUIA_EJECUCION_Y_PRUEBAS.md    Scripts, casos de prueba, Grafana y resultados
+  PLAN_MPLS_EMPRESARIAL.md       Laboratorio terminado, método de prueba y defensa
   mpls-empresa.clab.yml          Doce nodos
   configs/                       FRR del núcleo y de los cuatro CE
-  scripts/                       Arranque de FRR y ensayo de BFD
+  scripts/                       Arranque, vigilancia del despliegue y ensayo de BFD
   apps/pedidos/                  API y cliente del pedido
+  observabilidad/                Colector, Prometheus y Grafana
 ```
 
 `containerlab deploy` crea `clab-mpls-corp/` o `clab-mpls-empresa/` junto al YAML. Esa carpeta es estado del despliegue, no parte del diseño.

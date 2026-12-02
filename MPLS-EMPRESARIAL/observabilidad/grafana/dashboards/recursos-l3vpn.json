@@ -45,7 +45,46 @@
     ]
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "grupo",
+        "label": "Grupo",
+        "type": "custom",
+        "query": "router,aplicacion,monitoreo",
+        "options": [
+          {
+            "selected": true,
+            "text": "Todos",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "router",
+            "value": "router"
+          },
+          {
+            "selected": false,
+            "text": "aplicacion",
+            "value": "aplicacion"
+          },
+          {
+            "selected": false,
+            "text": "monitoreo",
+            "value": "monitoreo"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
   },
   "links": [
     {
@@ -76,7 +115,7 @@
       "id": 1,
       "type": "stat",
       "title": "CPU de la VM",
-      "description": "Porcentaje de todos los núcleos de la máquina virtual. 100 % significa que los cuatro núcleos están ocupados, no un solo núcleo. Sale de /proc/stat del invitado. El tiempo de espera de disco cuenta como ocupado. La pasada es de 45 s y una muestra con más de 120 s se muestra como Sin datos.",
+      "description": "Porcentaje de todos los núcleos de la máquina virtual. 100 % significa que el total de vCPU está ocupado, no un solo núcleo. El filtro «Grupo» no cambia esta tarjeta. Sale de /proc/stat del invitado. El tiempo de espera de disco cuenta como ocupado. La pasada es de 45 s y una muestra con más de 120 s se muestra como Sin datos.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -256,14 +295,14 @@
       "transparent": false,
       "options": {
         "mode": "markdown",
-        "content": "La CPU de un contenedor usa la misma cuenta que `docker stats`: **100 % es un núcleo**. Por eso un router puede pasar de 100 % sin que la VM esté al límite.\n\nLa memoria del contenedor está en MiB y resta la caché inactiva cuando Docker la informa. Routers, aplicaciones y monitoreo van en el nombre de la serie. Esta pasada es de 45 s y no espera a las sondas de 15 s."
+        "content": "**Contenedor:** 100 % de CPU = 1 núcleo, como `docker stats`.  \n**VM:** 100 % = el total de vCPU.  \nRAM en MiB. Muestreo cada 45 s."
       }
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "CPU por contenedor",
-      "description": "100 % es un núcleo, como docker stats. routers, aplicacion y monitoreo identifican el papel.",
+      "description": "100 % es un núcleo, como docker stats. El filtro «Grupo» elige router, aplicacion o monitoreo.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -283,7 +322,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "l3vpn_contenedor_cpu_porcentaje and ignoring (contenedor, grupo, papel) ((time() - l3vpn_recursos_muestra_timestamp_seconds) < 120)",
+          "expr": "l3vpn_contenedor_cpu_porcentaje{grupo=~\"$grupo\"} and ignoring (contenedor, grupo, papel) ((time() - l3vpn_recursos_muestra_timestamp_seconds) < 120)",
           "legendFormat": "{{grupo}} · {{papel}}",
           "instant": false,
           "range": true,
@@ -294,14 +333,19 @@
       ],
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": []
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         },
         "timezone": [
           "browser"
@@ -319,7 +363,7 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 15,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "spanNulls": false,
             "insertNulls": 120000,
@@ -362,7 +406,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Memoria por contenedor, MiB",
-      "description": "MiB por contenedor, sin reescalar. No es la memoria de la VM.",
+      "description": "MiB por contenedor, sin reescalar. No es la memoria de la VM. El filtro «Grupo» se aplica aquí.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -382,7 +426,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "l3vpn_contenedor_memoria_mib and ignoring (contenedor, grupo, papel) ((time() - l3vpn_recursos_muestra_timestamp_seconds) < 120)",
+          "expr": "l3vpn_contenedor_memoria_mib{grupo=~\"$grupo\"} and ignoring (contenedor, grupo, papel) ((time() - l3vpn_recursos_muestra_timestamp_seconds) < 120)",
           "legendFormat": "{{grupo}} · {{papel}}",
           "instant": false,
           "range": true,
@@ -393,14 +437,19 @@
       ],
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": []
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         },
         "timezone": [
           "browser"
@@ -418,7 +467,7 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 15,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "spanNulls": false,
             "insertNulls": 120000,

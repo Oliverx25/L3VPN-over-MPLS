@@ -1,4 +1,8 @@
+# L3VPN MPLS con dos empresas (A y B) que repiten las mismas IP.
+# Los contenedores se llaman clab-mpls-empresa-<nodo>.
 name: mpls-empresa
+
+# Red de gestión (eth0 de cada nodo). No transporta tráfico de clientes.
 mgmt:
   network: mpls-empresa-mgmt
   ipv4-subnet: 172.20.21.0/24
@@ -10,6 +14,8 @@ topology:
     entrypoint: /bin/sh
     cmd: /usr/local/bin/arranque.sh
   nodes:
+    # --- PE: bordes del operador. Separan a cada empresa en su VRF
+    # (CUST y CUST_B) y hablan MP-iBGP VPNv4 entre sus loopbacks.
     pe1:
       kind: linux
       image: frrouting/frr:latest
@@ -40,6 +46,8 @@ topology:
         net.ipv4.conf.all.rp_filter: "0"
         net.ipv4.conf.default.rp_filter: "0"
         net.mpls.platform_labels: "1048575"
+    # --- P: núcleo. Solo OSPF, LDP y BFD; conmutan etiquetas sin
+    # conocer las rutas de los clientes.
     p:
       kind: linux
       image: frrouting/frr:latest
@@ -70,6 +78,8 @@ topology:
         net.ipv4.conf.all.rp_filter: "0"
         net.ipv4.conf.default.rp_filter: "0"
         net.mpls.platform_labels: "1048575"
+    # --- CE: router de cada sede. Anuncia su LAN al PE por eBGP.
+    # Sin MPLS: no necesitan net.mpls.platform_labels.
     ce1:
       kind: linux
       image: frrouting/frr:latest
@@ -126,6 +136,8 @@ topology:
         net.ipv4.ip_forward: "1"
         net.ipv4.conf.all.rp_filter: "0"
         net.ipv4.conf.default.rp_filter: "0"
+    # --- Terminales. pc-* ejecutan cliente.py y srv-* la API de pedidos;
+    # EMPRESA da la identidad al servidor.
     pc-a:
       kind: linux
       image: python:3.12-alpine
@@ -163,17 +175,25 @@ topology:
         - ./apps/pedidos:/opt/pedidos:ro
         - ./scripts/arranque.sh:/usr/local/bin/arranque.sh:ro
 
+  # Las direcciones de cada extremo están en configs/*/frr.conf y en
+  # scripts/arranque.sh. El costo OSPF va entre paréntesis.
   links:
+    # Empresa A: sucursal, acceso a PE1 (VRF CUST)
     - endpoints: [ "pc-a:eth1", "ce1:eth2" ]
     - endpoints: [ "ce1:eth1", "pe1:eth1" ]
+    # Núcleo: principal PE1-P1-P2-PE2 (10+10+10, con BFD) y respaldos
+    # PE1-P2 (60) y P1-PE2 (90), sin BFD
     - endpoints: [ "pe1:eth2", "p:eth1" ]
     - endpoints: [ "pe1:eth3", "p2:eth3" ]
     - endpoints: [ "p:eth3", "p2:eth1" ]
     - endpoints: [ "p:eth2", "pe2:eth1" ]
     - endpoints: [ "p2:eth2", "pe2:eth3" ]
+    # Empresa A: acceso a PE2 (VRF CUST) y centro de datos
     - endpoints: [ "pe2:eth2", "ce2:eth1" ]
     - endpoints: [ "ce2:eth2", "srv-a:eth1" ]
+    # Empresa B: sucursal y acceso a PE1 (VRF CUST_B)
     - endpoints: [ "pc-b:eth1", "ce-b1:eth2" ]
     - endpoints: [ "ce-b1:eth1", "pe1:eth4" ]
+    # Empresa B: acceso a PE2 (VRF CUST_B) y centro de datos
     - endpoints: [ "pe2:eth4", "ce-b2:eth1" ]
     - endpoints: [ "ce-b2:eth2", "srv-b:eth1" ]

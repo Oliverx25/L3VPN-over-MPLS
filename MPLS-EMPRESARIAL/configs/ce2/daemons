@@ -1,3 +1,6 @@
+# CE2 (centro de datos de A): solo bgpd para el eBGP con PE2. Sin OSPF, LDP ni BFD.
+# zebra, staticd y watchfrr arrancan siempre.
+#
 # This file tells the frr package which daemons to start.
 #
 # Sample configurations for these daemons can be found in
