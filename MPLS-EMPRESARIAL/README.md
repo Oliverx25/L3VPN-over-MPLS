@@ -46,7 +46,7 @@ El costo es OSPF, configurado en los dos extremos del enlace. Con todos los enla
 | `pe1`, `pe2` | `frrouting/frr:latest` | PE. Dos VRF cada uno |
 | `p`, `p2` | `frrouting/frr:latest` | P1 y P2. OSPF y LDP, sin BGP |
 
-`eth0` es la gestión, en `172.20.21.0/24`. No entra en OSPF, LDP ni en las VRF. MPLS-CORP usa `172.20.20.0/24`, así que las dos gestiones no se pisan. En el M1 es mejor tener un solo laboratorio levantado. La VM Linux de este equipo tiene unos 2 GiB: con los doce nodos ya usa swap, y si `watchfrr` no alcanza a arrancar FRR hay que repetir `/usr/lib/frr/frrinit.sh start` en ese router o subir la memoria de la máquina.
+`eth0` es la gestión, en `172.20.21.0/24`. No entra en OSPF, LDP ni en las VRF. MPLS-CORP usa `172.20.20.0/24`, así que las dos gestiones no se pisan. Esta VM tiene 7,7 GiB. Con los doce nodos el host usa unos 2,9 GiB y el swap sigue en cero. Si `vtysh` no conecta, `bash scripts/asegurar-frr.sh` vuelve a arrancar FRR en ese router.
 
 ## Dos empresas, las mismas IP
 
@@ -94,11 +94,14 @@ Los CE, los PE y la última milla de cada sede siguen teniendo un solo enlace. L
 | [`configs/p2/frr.conf`](configs/p2/frr.conf) | P2. Sin BGP. BFD en `eth1` y `eth2` |
 | `configs/ce1/`, `configs/ce2/`, `configs/ce-b1/`, `configs/ce-b2/` | eBGP del cliente. Cada CE anuncia solo su prefijo |
 | `configs/*/daemons` | En el núcleo: `ospfd`, `ldpd`, `bfdd` y `bgpd` en los PE. En los CE, solo `bgpd` |
+| [`scripts/arranque.sh`](scripts/arranque.sh) | Proceso principal de cada nodo. Espera los cables y aplica VRF, IP, FRR o la API. Lo repite si el cable se recrea |
+| [`scripts/vigilar-enlaces.sh`](scripts/vigilar-enlaces.sh) | En el host, vuelve a aplicar la topología cuando Docker reinicia un nodo o la VM |
 | [`scripts/asegurar-frr.sh`](scripts/asegurar-frr.sh) | Vuelve a arrancar FRR si `vtysh` no conecta |
 | [`scripts/ensayo-bfd.sh`](scripts/ensayo-bfd.sh) | Compara OSPF solo con OSPF+BFD usando `netem` |
 | [`apps/pedidos/server.py`](apps/pedidos/server.py) | `GET /salud`, `POST /pedidos`, `GET /pedidos/{folio}`. SQLite e idempotencia |
 | [`apps/pedidos/cliente.py`](apps/pedidos/cliente.py) | Cliente que fija el origen en `10.10.10.10` |
-| [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Despliegue y pruebas |
+| [`observabilidad/`](observabilidad/README.md) | Grafana, Prometheus y el colector. Se levantan aparte de la L3VPN |
+| [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Despliegue, pruebas y el tablero |
 | [PLAN_MPLS_EMPRESARIAL.md](PLAN_MPLS_EMPRESARIAL.md) | Fases 4 y 5, guion de defensa y criterio de cada fase |
 
 El contenedor se llama `clab-mpls-empresa-<nodo>`. La empresa de cada servidor sale de la variable `EMPRESA`. Un alta nueva responde HTTP 201 con `empresa`, `folio` y `solicitud`. La misma clave de idempotencia devuelve el mismo folio.
@@ -108,9 +111,12 @@ El contenedor se llama `clab-mpls-empresa-<nodo>`. La empresa de cada servidor s
 La VM, Docker, Containerlab y los módulos del kernel se preparan una sola vez, con las secciones 1 y 2 de la [guía de MPLS-CORP](../MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md).
 
 ```bash
-cd "/Users/oliverolvera/Documents/GitHub - Personal/L3VPN-over-MPLS/MPLS-EMPRESARIAL"
+cd /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL
 sudo containerlab deploy -t mpls-empresa.clab.yml
+docker compose -f observabilidad/compose.yml up -d
 ```
+
+El segundo comando levanta Grafana en `127.0.0.1:3000`. No hace falta para que la VPN reenvíe tráfico, y `docker compose -f observabilidad/compose.yml down` la quita sin apagar los nodos.
 
 El primer hito de aplicación es un alta desde `pc-a` que el servidor registra con origen `10.10.10.10` y empresa `A`. El hito de aislamiento es repetir la misma URL desde `pc-b` y obtener empresa `B` y otro folio. El hito de núcleo es ver en PE1 la loopback de PE2 por P1, con métrica 30, y el cambio a métrica 70 cuando se apaga el enlace P1–P2.
 

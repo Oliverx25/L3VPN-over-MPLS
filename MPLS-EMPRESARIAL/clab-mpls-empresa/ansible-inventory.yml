@@ -8,26 +8,26 @@ all:
     linux:
       hosts:
         clab-mpls-empresa-ce-b1:
-          ansible_host: 172.20.21.2
+          ansible_host: 172.20.21.8
         clab-mpls-empresa-ce-b2:
-          ansible_host: 172.20.21.3
+          ansible_host: 172.20.21.2
         clab-mpls-empresa-ce1:
-          ansible_host: 172.20.21.4
+          ansible_host: 172.20.21.9
         clab-mpls-empresa-ce2:
           ansible_host: 172.20.21.10
         clab-mpls-empresa-p:
-          ansible_host: 172.20.21.11
+          ansible_host: 172.20.21.3
         clab-mpls-empresa-p2:
-          ansible_host: 172.20.21.5
+          ansible_host: 172.20.21.11
         clab-mpls-empresa-pc-a:
-          ansible_host: 172.20.21.6
-        clab-mpls-empresa-pc-b:
-          ansible_host: 172.20.21.7
-        clab-mpls-empresa-pe1:
-          ansible_host: 172.20.21.8
-        clab-mpls-empresa-pe2:
-          ansible_host: 172.20.21.9
-        clab-mpls-empresa-srv-a:
           ansible_host: 172.20.21.12
-        clab-mpls-empresa-srv-b:
+        clab-mpls-empresa-pc-b:
+          ansible_host: 172.20.21.4
+        clab-mpls-empresa-pe1:
+          ansible_host: 172.20.21.5
+        clab-mpls-empresa-pe2:
+          ansible_host: 172.20.21.6
+        clab-mpls-empresa-srv-a:
           ansible_host: 172.20.21.13
+        clab-mpls-empresa-srv-b:
+          ansible_host: 172.20.21.7

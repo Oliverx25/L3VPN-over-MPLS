@@ -1178,7 +1178,7 @@ Fuente: [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md). Ubica el nú
 
 | Línea | Instrucción | Lectura |
 |---:|---|---|
-| 10 | `cd "/Users/oliverolvera/Documents/GitHub - Personal/L3VPN-over-MPLS/MPLS-EMPRESARIAL"` | Cambia al directorio que contiene el YAML y sus rutas relativas. |
+| 10 | `cd /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL` | Cambia al directorio que contiene el YAML y sus rutas relativas. |
 | 11 | `ls mpls-empresa.clab.yml configs/{pe1,pe2,p,p2}/{daemons,frr.conf} apps/pedidos/{server.py,cliente.py}` | Comprueba que están presentes los archivos necesarios antes del despliegue. |
 | 45 | `sudo containerlab deploy -t mpls-empresa.clab.yml` | Despliega nodos, enlaces y órdenes del YAML indicado por -t. |
 | 46 | `sudo containerlab inspect -t mpls-empresa.clab.yml` | Consulta los nodos desplegados, estado e IP de gestión. |

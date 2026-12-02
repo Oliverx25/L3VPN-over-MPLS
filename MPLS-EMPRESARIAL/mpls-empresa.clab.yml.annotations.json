@@ -454,56 +454,72 @@
       "position": {
         "x": 500,
         "y": 120
-      }
+      },
+      "icon": "pe",
+      "iconColor": "#005aff"
     },
     {
       "id": "pe2",
       "position": {
         "x": 500,
         "y": 480
-      }
+      },
+      "icon": "pe",
+      "iconColor": "#005aff"
     },
     {
       "id": "p",
       "position": {
         "x": 720,
         "y": 300
-      }
+      },
+      "icon": "dcgw",
+      "iconColor": "#0a2f6b"
     },
     {
       "id": "p2",
       "position": {
         "x": 280,
         "y": 300
-      }
+      },
+      "icon": "dcgw",
+      "iconColor": "#0a2f6b"
     },
     {
       "id": "ce1",
       "position": {
         "x": 280,
         "y": 120
-      }
+      },
+      "icon": "rgw",
+      "iconColor": "#1b8a5a"
     },
     {
       "id": "ce2",
       "position": {
         "x": 720,
         "y": 480
-      }
+      },
+      "icon": "rgw",
+      "iconColor": "#1b8a5a"
     },
     {
       "id": "ce-b1",
       "position": {
         "x": 720,
         "y": 120
-      }
+      },
+      "icon": "rgw",
+      "iconColor": "#c45c26"
     },
     {
       "id": "ce-b2",
       "position": {
         "x": 280,
         "y": 480
-      }
+      },
+      "icon": "rgw",
+      "iconColor": "#c45c26"
     },
     {
       "id": "pc-a",
@@ -511,28 +527,35 @@
         "x": 60,
         "y": 120
       },
-      "icon": "client"
+      "icon": "client",
+      "iconColor": "#1b8a5a"
     },
     {
       "id": "srv-a",
       "position": {
         "x": 960,
         "y": 480
-      }
+      },
+      "icon": "server",
+      "iconColor": "#1b8a5a"
     },
     {
       "id": "pc-b",
       "position": {
         "x": 940,
         "y": 120
-      }
+      },
+      "icon": "client",
+      "iconColor": "#c45c26"
     },
     {
       "id": "srv-b",
       "position": {
         "x": 60,
         "y": 480
-      }
+      },
+      "icon": "server",
+      "iconColor": "#c45c26"
     }
   ],
   "edgeAnnotations": [],

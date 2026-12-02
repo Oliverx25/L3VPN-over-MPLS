@@ -2,12 +2,12 @@
 
 El objetivo es registrar un pedido desde la sucursal de cada empresa en su propio servidor, con las mismas direcciones IP, y poder cortar el enlace principal del núcleo sin perder la VPN. La prueba se completa cuando las dos aplicaciones responden con su identidad, el prefijo exclusivo de B no existe en la VRF de A, y PE1 cambia de camino al apagar P1–P2.
 
-**Dónde ejecutar los comandos.** La preparación de la VM está en las secciones 1 y 2 de [la guía de MPLS-CORP](../MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md). Desde el paso 1 de esta guía, usa Bash en la terminal de Cursor conectada a `mpls-node`. Si MPLS-CORP sigue desplegado, apágalo antes en un M1: `sudo containerlab destroy -t ../MPLS-CORP/mpls-corp.clab.yml --cleanup`.
+**Dónde ejecutar los comandos.** La preparación de la VM está en las secciones 1 y 2 de [la guía de MPLS-CORP](../MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md). Desde el paso 1 de esta guía, usa Bash en esta VM Ubuntu (`/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL`). Si MPLS-CORP sigue desplegado, apágalo antes: `sudo containerlab destroy -t ../MPLS-CORP/mpls-corp.clab.yml --cleanup`.
 
 ## 1. Qué despliega el proyecto
 
 ```bash
-cd "/Users/oliverolvera/Documents/GitHub - Personal/L3VPN-over-MPLS/MPLS-EMPRESARIAL"
+cd /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL
 ls mpls-empresa.clab.yml configs/{pe1,pe2,p,p2}/{daemons,frr.conf} apps/pedidos/{server.py,cliente.py}
 ```
 
@@ -46,7 +46,7 @@ sudo containerlab deploy -t mpls-empresa.clab.yml
 sudo containerlab inspect -t mpls-empresa.clab.yml
 ```
 
-**Verificación.** Doce nodos en `running`. En los routers el proceso principal es `sleep`: FRR arranca al final de la preparación, cuando las VRF y los sysctl MPLS ya existen. Si `vtysh` no conecta, el propio arranque vuelve a lanzar `frrinit.sh start`. OSPF, LDP y BGP necesitan unos segundos más para llegar a `Full` y `Established`.
+**Verificación.** Doce nodos en `running`. El proceso principal es [arranque.sh](scripts/arranque.sh): espera a que existan los cables y entonces crea las VRF, las direcciones y FRR o la API. El registro del contenedor termina en `arranque: <nodo> listo`. OSPF, LDP y BGP necesitan unos segundos más para llegar a `Full` y `Established`. Un `docker restart` suelta los veth; [vigilar-enlaces.sh](scripts/vigilar-enlaces.sh) (servicio `mpls-empresa`) vuelve a aplicar la topología y el script repone MPLS y VRF.
 
 ```bash
 bash scripts/asegurar-frr.sh
@@ -58,7 +58,9 @@ Para ver el dibujo dentro de la VM:
 sudo containerlab graph -t mpls-empresa.clab.yml
 ```
 
-Abre [el visor en el Mac](http://localhost:50080) o [el dominio de la VM](http://mpls-node.orb.local:50080). Deja esa terminal abierta. Ctrl+C cierra el visor.
+Abre `http://10.10.20.115:50080` desde un equipo que llegue a la VM. Ese puerto es el visor HTML de `containerlab graph`. Los iconos de TopoViewer (PE, núcleo, CE, PC y servidor) están en [mpls-empresa.clab.yml.annotations.json](mpls-empresa.clab.yml.annotations.json) y se ven al abrir el YAML con la extensión Containerlab. Deja la terminal del visor abierta. Ctrl+C la cierra.
+
+Para operar el servicio, el tablero es Grafana. La sección Observabilidad dice cómo levantarlo, abrirlo desde Cursor y pararlo sin apagar la L3VPN. TopoViewer sigue siendo el dibujo de la red.
 
 ## 3. Pruebas por capa
 
@@ -254,7 +256,7 @@ El mismo par de comandos `ip link set ... down` y, al terminar, `up`. Después d
 | Síntoma | Primera comprobación |
 | --- | --- |
 | Falta un vecino OSPF | `show ip ospf neighbor` en los dos extremos de ese enlace y `ip addr show` de la interfaz. Un `ip link set down` de la sección 5 dejado activo explica el síntoma |
-| `vtysh` no conecta con ningún demonio, o `show daemons` no lista `ospfd` ni `bgpd` | La VM se quedó corta de memoria y `watchfrr` abandonó el arranque. `free -h` tiene que dejar RAM disponible; con unos 2 GiB los doce nodos ya paginan. `bash scripts/asegurar-frr.sh` vuelve a ejecutar `/usr/lib/frr/frrinit.sh start` en el nodo que no responde. Los archivos `daemons` esperan 120 s antes de matar un reinicio. |
+| `vtysh` no conecta con ningún demonio, o `show daemons` no lista `ospfd` ni `bgpd` | Mira `docker logs clab-mpls-empresa-<nodo>`. Tiene que aparecer `arranque: <nodo> listo`. Si el nodo sigue esperando `eth1`, los cables no volvieron: `systemctl status mpls-empresa` o `containerlab deploy -t mpls-empresa.clab.yml`. `bash scripts/asegurar-frr.sh` vuelve a ejecutar `frrinit.sh` cuando las interfaces ya existen. En esta VM, con el laboratorio arriba, sobran unos 4,8 GiB. |
 | LDP no está `OPERATIONAL` o usa la IP del `/31` | `show mpls ldp neighbor` y `show running-config`. La transporte tiene que ser `10.255.255.x` |
 | La salud de A falla y la de B responde | Revisa `show ip route vrf CUST` y `show ip route vrf CUST_B` por separado. Una ruta en la VRF equivocada mezcla empresas |
 | El alta de B devuelve `"empresa": "A"` | El paquete llegó al servidor de A. Revisa el RT y que `pc-b` sale por `ce-b1`, no por la LAN de A |
@@ -390,3 +392,47 @@ sudo containerlab tools netem reset -t mpls-empresa.clab.yml -n p2 -i eth1
 **Resultado.** Con la pérdida puesta, el siguiente salto deja de ser `10.0.12.1` y pasa a `10.0.14.1`, métrica 70. Con BFD el cambio llega en cerca de un segundo. Sin BFD espera el dead interval de OSPF, unos 30–40 segundos. Después del `reset`, la métrica vuelve a 30.
 
 Containerlab 0.82 imprime `extractXStats(): unsupported kind: netem` al aplicar la pérdida. La disciplina queda instalada igual: `tc qdisc show dev eth3` dentro de `p` muestra `loss 100%`. El `reset` la retira.
+
+## Observabilidad
+
+Grafana responde si la empresa A tiene servicio, si la empresa B tiene servicio, por dónde va el tráfico y desde cuándo es esa muestra. La topología se sigue viendo en TopoViewer. Esta pila no usa `containerlab graph`.
+
+El usuario del laboratorio está en el grupo `docker`, así que estos comandos no necesitan `sudo`. Se ejecutan desde el directorio del laboratorio y no reinician los doce nodos.
+
+```bash
+cd /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL
+docker compose -f observabilidad/compose.yml up -d
+```
+
+**Abrirlo desde Cursor.** Grafana escucha en `127.0.0.1:3000` de la VM. En la ventana remota, abre el panel Puertos y reenvía el 3000. El navegador local queda en `http://localhost:3000`. Si el puerto no aparece solo, en la máquina donde corre Cursor:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 oliverx25@10.10.20.115
+```
+
+La página de inicio es «Operación de la L3VPN empresarial». No pide contraseña. La vista inicial son los últimos 15 minutos y se actualiza sola cada 15 s.
+
+**Parar solo la recolección**, con Grafana y Prometheus todavía abiertos. A los 50 s las tarjetas pasan a «Sin datos». No es inmediato: una muestra atrasada no debe verse como el colector caído.
+
+```bash
+docker compose -f observabilidad/compose.yml stop colector
+docker compose -f observabilidad/compose.yml start colector
+```
+
+**Parar toda la observabilidad.** La L3VPN sigue. `down` conserva las muestras en `observabilidad/datos/`.
+
+```bash
+docker compose -f observabilidad/compose.yml down
+```
+
+**Comprobar.** La salud de Grafana, la sonda real y la ruta de PE1 tienen que contar la misma historia que las tarjetas. «Disponible» solo cuadra si `/salud` responde 200 y el JSON trae la empresa de esa PC. El camino principal cuadra con métrica 30, salto `10.0.12.1` e interfaz `eth2`.
+
+```bash
+curl -fsS http://127.0.0.1:3000/api/health
+docker exec clab-mpls-empresa-pc-a python3 /opt/pedidos/cliente.py salud
+docker exec clab-mpls-empresa-pc-b python3 /opt/pedidos/cliente.py salud
+docker exec clab-mpls-empresa-pe1 vtysh -c 'show ip route 10.255.255.3/32'
+docker compose -f observabilidad/compose.yml ps
+```
+
+El detalle de las fuentes, de los estados y de lo que FRR 8.4 no expone está en [observabilidad/README.md](observabilidad/README.md).

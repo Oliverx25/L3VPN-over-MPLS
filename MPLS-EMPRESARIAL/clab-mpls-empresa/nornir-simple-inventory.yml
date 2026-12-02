@@ -3,17 +3,17 @@ ce-b1:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.2
+    hostname: 172.20.21.8
 ce-b2:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.3
+    hostname: 172.20.21.2
 ce1:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.4
+    hostname: 172.20.21.9
 ce2:
     username: 
     password: 
@@ -23,39 +23,39 @@ p:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.11
+    hostname: 172.20.21.3
 p2:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.5
+    hostname: 172.20.21.11
 pc-a:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.6
+    hostname: 172.20.21.12
 pc-b:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.7
+    hostname: 172.20.21.4
 pe1:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.8
+    hostname: 172.20.21.5
 pe2:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.9
+    hostname: 172.20.21.6
 srv-a:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.12
+    hostname: 172.20.21.13
 srv-b:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.21.13
+    hostname: 172.20.21.7

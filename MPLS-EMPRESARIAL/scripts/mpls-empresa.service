@@ -1,0 +1,13 @@
+[Unit]
+Description=Restaurar enlaces del laboratorio mpls-empresa
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL/scripts/vigilar-enlaces.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

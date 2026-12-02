@@ -18,7 +18,7 @@ La propuesta representa **un ISP con dos puntos de presencia**, dos empresas y d
 | VPN | Una VRF `CUST`, tabla Linux 100, RT `65000:100` y RD `65000:1` en ambos PE. | Agregar una segunda VRF con prefijos superpuestos y un RT propio. |
 | Evidencia | Respuestas ICMP y captura MPLS desde Cursor/Wireshark. | Comprobantes de aplicación, prefijos por VRF, capturas correlacionadas, mediciones de interrupción y pruebas de carga. |
 
-Usar la [guía del laboratorio base](../MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md) para registrar la línea base. La variante ya tiene nombre propio, [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml), y configuraciones independientes. Así es posible ensayar un cambio y regresar al diseño de cinco nodos. La gestión de esta variante es `172.20.21.0/24`, distinta de `172.20.20.0/24` en MPLS-CORP. En el M1 conviene ejecutar uno a la vez.
+Usar la [guía del laboratorio base](../MPLS-CORP/GUIA_EJECUCION_Y_PRUEBAS.md) para registrar la línea base. La variante ya tiene nombre propio, [`mpls-empresa.clab.yml`](mpls-empresa.clab.yml), y configuraciones independientes. Así es posible ensayar un cambio y regresar al diseño de cinco nodos. La gestión de esta variante es `172.20.21.0/24`, distinta de `172.20.20.0/24` en MPLS-CORP. En esta VM conviene ejecutar un laboratorio a la vez cuando se vayan a medir latencias.
 
 ## 2. Topología objetivo y direccionamiento
 
@@ -62,7 +62,7 @@ Las loopbacks del operador son `10.255.255.1/32` (PE1), `.2` (P1), `.3` (PE2) y 
 
 ### Fase 0 · Conservar una referencia que se pueda repetir
 
-1. Registrar el commit de referencia, la versión de Containerlab, la salida de `show version` de FRR y los identificadores de las imágenes que ya funcionan en ARM64. La topología actual utiliza etiquetas `latest`. Para la variante, fijar las versiones o digests probados y descargar las imágenes antes de la presentación.
+1. Registrar el commit de referencia, la versión de Containerlab, la salida de `show version` de FRR y los identificadores de las imágenes que ya funcionan en esta VM x86_64. La topología usa la etiqueta `latest` ya presente en el host: FRR 8.4_git, imagen `990e83490108`. No sustituirla por un `docker pull` antes de la presentación.
 2. Guardar una captura corta de la red actual junto con las tablas de PE1, P y PE2. Registrar el enlace y el sentido en cada observación.
 3. Anotar un resultado conocido por capa: vecino OSPF, vecino LDP, ruta VPNv4, ruta importada en `CUST` y paquete entregado.
 
@@ -193,7 +193,22 @@ Estimación orientativa en sesiones de 2–3 horas para alguien que ya domina el
 | 6 | Migración CE–PE a eBGP y política de prefijos. | Repetir la aceptación de ambas VPN después de la migración. |
 | 7–8 | BFD o QoS, informe comparativo y ensayo de demostración. | Elegir un único experimento adicional para la exposición. |
 
-Para el **MacBook Air M1 con 8 GB**, crecer de 5 a 7, 11 y 12 nodos. Usar Linux ARM64 sin escritorio en PCs y servidores, un solo proceso de API por servidor y capturas acotadas al flujo. Medir con `sudo docker stats --no-stream` y `free -h` dentro de la VM y revisar presión de memoria en macOS durante carga y captura. Guardar datos sin carga y durante las pruebas. Si la VM empieza a paginar de forma sostenida o las sondas locales también sufren saltos de latencia, reducir capturas simultáneas y procesos auxiliares. Registrar el efecto antes de atribuirlo al protocolo. La capacidad real de doce nodos en ese equipo queda por medir.
+La plataforma de este corte es la VM Ubuntu Server x86_64 alojada en TrueNAS Scale: 4 vCPU, 7,7 GiB de RAM, disco virtual de 50 GB y Containerlab 0.83.0. El volumen lógico de Ubuntu quedó ampliado a los 46,9 GB útiles del disco (unos 34 GB libres tras el laboratorio). No hay `/dev/kvm`. La imagen de los routers es FRR 8.4_git amd64, la que ya estaba en el host.
+
+Con los doce nodos en marcha el host usa unos 2,9 GiB y deja 4,8 GiB disponibles. El swap de 4 GiB permanece en cero. Cada PE ocupa unos 30 MiB, cada P unos 19 MiB, cada CE unos 17 MiB, cada servidor unos 13 MiB y cada PC cerca de 1 MiB. El conjunto de contenedores cabe holgado. Conviene no levantar MPLS-CORP a la vez si se van a medir latencias. Si aparece paginación sostenida o las sondas locales saltan, reducir capturas simultáneas y procesos auxiliares, y anotar el efecto antes de atribuirlo al protocolo.
+
+### Qué equipo de red corre el laboratorio
+
+Se mantiene FRR. Un cambio de sistema operativo obliga a reescribir las ocho configuraciones y no cabe en esta VM.
+
+- Nokia SR Linux pide unos 2 GB por nodo. Ocho routers superan los 16 GB. El dataplane MPLS del simulador exige chasis IXR-6e/10e o SXR y una licencia.
+- Nokia SR OS en vSIM es una máquina virtual de varios GB por nodo y necesita `/dev/kvm`.
+- Cisco XRd vRouter pide unos 8 GB y 4 vCPU por nodo, además de KVM y hugepages. Un solo nodo llena el host.
+- Cisco IOL cabe mejor en memoria (unos 768 MB por nodo) y no usa KVM, pero el binario sale de CML y ocho nodos dejan el host sin margen para capturas.
+
+Si más adelante la VM pasa a unos 32 GB y TrueNAS entrega `/dev/kvm`, el candidato de industria es Nokia SR Linux solo en los PE y los P.
+
+El tablero de operación está en [observabilidad](observabilidad/README.md). srl-telemetry-lab sirvió de modelo de aprovisionamiento, no de fuente: ese laboratorio lee gNMI de SR Linux y FRR 8.4 no habla gNMI. Prometheus guarda las muestras y un colector de solo lectura las saca de `vtysh`, de los contadores del kernel y de `/salud` ejecutado dentro de cada PC. Se levanta y se apaga aparte de la L3VPN. TopoViewer sigue mostrando la topología.
 
 ## 6. Guion de defensa de ocho minutos
 
