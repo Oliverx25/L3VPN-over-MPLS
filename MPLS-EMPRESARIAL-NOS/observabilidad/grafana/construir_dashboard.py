@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import quote
+
+import mapa_flujo
 
 FRESCURA = 50
 FRESCURA_RECURSOS = 120
@@ -168,9 +171,55 @@ def camino_estado() -> str:
     )
 
 
-def tarjeta_empresa(ident, titulo, empresa, x) -> dict:
+def tarjeta_empresa(ident, titulo, empresa, x, compacto=False) -> dict:
     quien = "pc-a" if empresa == "A" else "pc-b"
-    vrf = "CUST" if empresa == "A" else "CUST_B"
+    vrf = "CUST · empresa A" if empresa == "A" else "CUST_B · empresa B"
+    if compacto:
+        panel = stat(
+            ident,
+            titulo,
+            x,
+            0,
+            4,
+            4,
+            (
+                f"Sonda HTTP de {quien} hacia 10.20.20.10:8080/salud. "
+                "Disponible exige HTTP 200 de esta empresa. "
+                "La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms ni «Sin datos». "
+                f"«Sin datos» es una muestra con más de {FRESCURA} s. "
+                "Un clic abre la sonda, la latencia histórica, la duración y la ruta de esta empresa, "
+                "con este intervalo."
+            ),
+            [
+                objetivo("A", servicio(empresa), "Estado", True),
+                objetivo("B", latencia(empresa), "Latencia", True),
+            ],
+            [
+                por_ref("A", [propiedad("mappings", SERVICIO), propiedad("decimals", 0)]),
+                por_ref(
+                    "B",
+                    [
+                        propiedad("unit", "ms"),
+                        propiedad("decimals", 0),
+                        propiedad("noValue", "—"),
+                        propiedad("color", {"mode": "fixed", "fixedColor": NEUTRO}),
+                    ],
+                ),
+            ],
+        )
+        panel["options"]["colorMode"] = "value"
+        panel["options"]["orientation"] = "vertical"
+        panel["options"]["wideLayout"] = False
+        panel["options"]["text"] = {"titleSize": 13, "valueSize": 16}
+        panel["transparent"] = True
+        panel["fieldConfig"]["defaults"]["links"] = [
+            {
+                "title": "Detalle de la empresa",
+                "url": url_detalle("eBGP", "$__all", vrf, empresa=empresa),
+                "targetBlank": False,
+            }
+        ]
+        return panel
     panel = stat(
         ident,
         titulo,
@@ -179,7 +228,7 @@ def tarjeta_empresa(ident, titulo, empresa, x) -> dict:
         7,
         4,
         (
-            f"Sonda de {quien} hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF {vrf}. "
+            f"Sonda de {quien} hacia 10.20.20.10:8080/salud, origen 10.10.10.10, VRF {'CUST' if empresa == 'A' else 'CUST_B'}. "
             "A y B usan esa misma IP. Disponible exige HTTP 200 y la empresa de esta sonda. "
             "HTTP 200 de la otra empresa es «Empresa incorrecta», no «Disponible». "
             "«Sin respuesta» es una sonda que sí se ejecutó y no obtuvo esa respuesta. "
@@ -228,7 +277,7 @@ def tarjeta_empresa(ident, titulo, empresa, x) -> dict:
     return panel
 
 
-def camino_activo() -> dict:
+def camino_activo(compacto=False) -> dict:
     estado = (
         "l3vpn_camino_estado\n"
         "and ignoring (siguiente_salto, interfaz, extremo)\n"
@@ -244,13 +293,14 @@ def camino_activo() -> dict:
         "and ignoring (siguiente_salto, interfaz)\n"
         f"((time() - l3vpn_camino_muestra_timestamp_seconds) < {FRESCURA})"
     )
+    ancho, alto = (4, 4) if compacto else (10, 4)
     panel = stat(
         4,
-        "Camino de PE1 a PE2",
-        14,
+        "Camino PE1 → PE2" if compacto else "Camino de PE1 a PE2",
+        8 if compacto else 14,
         0,
-        10,
-        4,
+        ancho,
+        alto,
         (
             "Ruta OSPF instalada en PE1 hacia 10.255.255.3/32. "
             "Principal es PE1 → P1 → P2 → PE2, costo 31, salto 10.0.12.1, ether3. "
@@ -262,7 +312,7 @@ def camino_activo() -> dict:
         ),
         [
             objetivo("A", estado, "{{extremo}} · {{siguiente_salto}} · {{interfaz}}", True),
-            objetivo("B", costo, "Costo · {{siguiente_salto}} · {{interfaz}}", True),
+            objetivo("B", costo, "Costo", True),
             objetivo(
                 "C",
                 "(time() - l3vpn_camino_observado_desde_seconds)\n"
@@ -276,10 +326,10 @@ def camino_activo() -> dict:
             por_ref("A", [propiedad("mappings", CAMINO), propiedad("decimals", 0)]),
             # Grafana 11 ancla un byRegexp que no empieza por «/», así que el
             # nombre visible se compara entero con byName.
-            por_nombre("P1 · 10.0.12.1 · ether3", [propiedad("displayName", "PE1 → P1 → P2 → PE2")]),
-            por_nombre("P2 · 10.0.14.1 · ether4", [propiedad("displayName", "PE1 → P2 → PE2")]),
-            por_nombre("otro · 10.0.12.1 · ether3", [propiedad("displayName", "PE1 → P1 → PE2")]),
-            por_nombre("ninguno · — · —", [propiedad("displayName", "sin prefijo")]),
+            por_nombre("P1 · 10.0.12.1 · ether3", [propiedad("displayName", "10.0.12.1 · ether3")]),
+            por_nombre("P2 · 10.0.14.1 · ether4", [propiedad("displayName", "10.0.14.1 · ether4")]),
+            por_nombre("otro · 10.0.12.1 · ether3", [propiedad("displayName", "10.0.12.1 · ether3")]),
+            por_nombre("ninguno · — · —", [propiedad("displayName", "sin salto")]),
             por_ref(
                 "B",
                 [
@@ -299,7 +349,29 @@ def camino_activo() -> dict:
             ),
         ],
     )
-    panel["options"]["text"] = {"titleSize": 12, "valueSize": 18}
+    panel["options"]["text"] = {"titleSize": 14, "valueSize": 18}
+    if compacto:
+        panel["targets"] = panel["targets"][:2]
+        panel["fieldConfig"]["overrides"] = [
+            item
+            for item in panel["fieldConfig"]["overrides"]
+            if not (
+                item.get("matcher", {}).get("id") == "byFrameRefID" and item["matcher"].get("options") == "C"
+            )
+        ]
+        panel["options"]["colorMode"] = "value"
+        panel["options"]["textMode"] = "value_and_name"
+        panel["options"]["orientation"] = "vertical"
+        panel["options"]["wideLayout"] = False
+        panel["options"]["text"] = {"titleSize": 13, "valueSize": 16}
+        panel["transparent"] = True
+        panel["fieldConfig"]["defaults"]["links"] = [
+            {
+                "title": "Ruta 10.20.20.0/24",
+                "url": url_detalle("$__all", "PE1", "$__all", 40),
+                "targetBlank": False,
+            }
+        ]
     return panel
 
 
@@ -326,26 +398,44 @@ def cuenta_revisar(metrica: str) -> str:
     return f"({partes}) and count({serie} * on() group_left() {marca})"
 
 
+def url_detalle(
+    protocolo: str,
+    router: str,
+    vrf: str,
+    panel: int | None = None,
+    empresa: str | None = None,
+) -> str:
+    consulta = [
+        "orgId=1",
+        f"var-protocolo={quote(protocolo, safe='$')}",
+        f"var-router={quote(router, safe='$')}",
+        f"var-vrf={quote(vrf, safe='$')}",
+        "${__url_time_range}",
+    ]
+    if panel is not None:
+        consulta.insert(1, f"viewPanel={panel}")
+    if empresa is not None:
+        consulta.append(f"var-empresa={quote(empresa, safe='$')}")
+    return "/d/l3vpn-detalle?" + "&".join(consulta)
+
+
 def enlace_detalle(protocolo: str) -> str:
-    return (
-        f"/d/l3vpn-detalle?orgId=1&var-protocolo={protocolo}&var-router=$__all&var-vrf=$__all"
-        "&${__url_time_range}"
-    )
+    return url_detalle(protocolo, "$__all", "$__all")
 
 
-def plano(ident, titulo, x, metrica, esperado, protocolo, descripcion) -> dict:
+def plano(ident, titulo, x, metrica, esperado, protocolo, descripcion, compacto=False, ancho=None) -> dict:
+    consultas = [objetivo("A", cuenta_valor(metrica, 1), "operativas" if compacto else "Operativas", True)]
+    if not compacto:
+        consultas.append(objetivo("B", cuenta_revisar(metrica), "A revisar", True))
     panel = stat(
         ident,
         titulo,
         x,
-        4,
-        6,
-        3,
+        0 if compacto else 4,
+        ancho if ancho is not None else (3 if compacto else 6),
+        4 if compacto else 3,
         descripcion,
-        [
-            objetivo("A", cuenta_valor(metrica, 1), "Operativas", True),
-            objetivo("B", cuenta_revisar(metrica), "A revisar", True),
-        ],
+        consultas,
         [
             # Grafana antepone un espacio al sufijo: se lee «10 / 10».
             por_ref("A", [propiedad("unit", f"suffix:/ {esperado}")]),
@@ -367,7 +457,12 @@ def plano(ident, titulo, x, metrica, esperado, protocolo, descripcion) -> dict:
             )
         ],
     )
-    panel["options"]["text"] = {"titleSize": 13, "valueSize": 22}
+    panel["options"]["text"] = {"titleSize": 12 if compacto else 13, "valueSize": 16 if compacto else 22}
+    if compacto:
+        panel["options"]["colorMode"] = "value"
+        panel["options"]["textMode"] = "value_and_name"
+        panel["transparent"] = True
+        panel["fieldConfig"]["overrides"] = [panel["fieldConfig"]["overrides"][0]]
     panel["fieldConfig"]["defaults"]["decimals"] = 0
     panel["fieldConfig"]["defaults"]["thresholds"] = {
         "mode": "absolute",
@@ -389,15 +484,16 @@ def cronologia() -> dict:
         "state-timeline",
         "Servicio, BFD y camino",
         0,
-        7,
+        5 + mapa_flujo.ALTO,
         24,
-        8,
+        5,
         (
             "Las cuatro filas comparten el eje. El texto y el color son los de las tarjetas: "
             "Disponible, Sin respuesta, Empresa incorrecta, Establecido, Caído, Principal, Respaldo, "
             "Otro camino y Sin ruta. Un cambio a Respaldo con las dos sondas en Disponible es un corte "
             "del enlace en el que el servicio siguió. Si una sonda falla en ese intervalo, su fila dice "
-            "Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. La resolución es de 15 s. "
+            "Sin respuesta. Un hueco es una muestra que no llegó; no se pinta como caída. "
+            "Cada bloque es una muestra de 15 s: la marca no es el instante del evento. "
             "La fila BFD es la observación de P1 hacia P2: vecino 10.0.24.1 por ether4."
         ),
     )
@@ -412,7 +508,7 @@ def cronologia() -> dict:
         "showValue": "always",
         "alignValue": "left",
         "rowHeight": 0.85,
-        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
+        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": False},
         "tooltip": {"mode": "single", "sort": "none"},
     }
     panel["fieldConfig"] = {
@@ -445,7 +541,7 @@ def serie(ident, titulo, y, h, descripcion, objetivos, overrides, unidad, decima
     panel["options"] = {
         "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True, "calcs": []},
         "tooltip": {"mode": "multi", "sort": "none"},
-        "timezone": ["browser"],
+        "timezone": ["America/Mexico_City"],
     }
     panel["fieldConfig"] = {
         "defaults": {
@@ -480,19 +576,105 @@ def serie(ident, titulo, y, h, descripcion, objetivos, overrides, unidad, decima
     return panel
 
 
+def latencia_de_empresa() -> str:
+    return (
+        '(l3vpn_servicio_latencia_segundos{empresa=~"$empresa"} * 1000)\n'
+        "and on(empresa)\n"
+        f'((time() - l3vpn_servicio_muestra_timestamp_seconds{{empresa=~"$empresa"}}) < {FRESCURA})'
+    )
+
+
+def servicio_var() -> str:
+    return (
+        'l3vpn_servicio_estado{empresa=~"$empresa"}\n'
+        "and on(empresa)\n"
+        f'((time() - l3vpn_servicio_muestra_timestamp_seconds{{empresa=~"$empresa"}}) < {FRESCURA})'
+    )
+
+
+def segundos_empresa(valor: int) -> str:
+    # or on() no añade un cero sin empresa: or a secas sí, porque las etiquetas no coinciden.
+    return (
+        "(sum by (empresa) (count_over_time("
+        f"((({servicio_var()}) == {valor})[$__range:15s]))) or on() vector(0)) * 15"
+    )
+
+
+def hueco_empresa() -> str:
+    return (
+        "clamp_min(($__range_s / 15) - (sum by (empresa) (count_over_time("
+        f"(({servicio_var()})[$__range:15s]))) or on() vector(0)), 0) * 15"
+    )
+
+
+def sonda_empresa() -> dict:
+    panel = stat(
+        61,
+        "Sonda HTTP",
+        0,
+        0,
+        8,
+        4,
+        "Sonda de la empresa elegida hacia 10.20.20.10:8080/salud. "
+        "Disponible exige HTTP 200 de esa empresa. "
+        "La latencia, en ms, solo existe si hubo respuesta: un guion no es 0 ms. "
+        f"«Sin datos» es una muestra con más de {FRESCURA} s.",
+        [
+            objetivo("A", servicio_var(), "Estado · {{empresa}}", True),
+            objetivo("B", latencia_de_empresa(), "Latencia · {{empresa}}", True),
+        ],
+        [
+            por_ref("A", [propiedad("mappings", SERVICIO), propiedad("decimals", 0)]),
+            por_ref(
+                "B",
+                [
+                    propiedad("unit", "ms"),
+                    propiedad("decimals", 0),
+                    propiedad("noValue", "—"),
+                    propiedad("color", {"mode": "fixed", "fixedColor": NEUTRO}),
+                ],
+            ),
+        ],
+    )
+    panel["options"]["colorMode"] = "value"
+    panel["options"]["text"] = {"titleSize": 13, "valueSize": 18}
+    return panel
+
+
+def duracion_empresa() -> dict:
+    nota = (
+        "Tiempo de la empresa elegida dentro de la ventana. "
+        "Cada muestra de 15 s suma 15 s al estado que tenía. "
+        f"Una lectura con más de {FRESCURA} s y los huecos cuentan como «Sin datos»."
+    )
+    panel = duracion(
+        60,
+        "Duración por estado",
+        8,
+        16,
+        nota,
+        [
+            objetivo("A", segundos_empresa(1), "Disponible · {{empresa}}", True),
+            objetivo("B", segundos_empresa(0), "Sin respuesta · {{empresa}}", True),
+            objetivo("C", segundos_empresa(2), "Empresa incorrecta · {{empresa}}", True),
+            objetivo("D", hueco_empresa(), "Sin datos · {{empresa}}", True),
+        ],
+    )
+    panel["gridPos"] = {"h": 4, "w": 16, "x": 8, "y": 0}
+    return panel
+
+
 def latencia_panel() -> dict:
     return serie(
         7,
         "Latencia HTTP",
-        34,
+        4,
         6,
-        "Milisegundos de cada sonda, con la resolución de 15 s. "
+        "Milisegundos de la empresa elegida, con la resolución de 15 s. "
         "Verde, sucursal A. Naranja, sucursal B. "
-        "Un hueco es una sonda sin latencia: no se dibuja como 0 ms.",
-        [
-            objetivo("A", latencia("A"), "Sucursal A", False),
-            objetivo("B", latencia("B"), "Sucursal B", False),
-        ],
+        "Un hueco es una sonda sin latencia: no se dibuja como 0 ms. "
+        f"«Sin datos» es una muestra con más de {FRESCURA} s.",
+        [objetivo("A", latencia_de_empresa(), "Sucursal {{empresa}}", False)],
         [
             por_nombre("Sucursal A", [propiedad("color", {"mode": "fixed", "fixedColor": VERDE_A})]),
             por_nombre("Sucursal B", [propiedad("color", {"mode": "fixed", "fixedColor": NARANJA_B})]),
@@ -502,15 +684,85 @@ def latencia_panel() -> dict:
     )
 
 
+def caudal_de(enlace: str, sentido: str | None = None) -> str:
+    """Bit/s de un extremo. -1 significa que ese extremo no publicó contador.
+
+    Sin sentido suma RX y TX. Con sentido deja cada dirección en su serie.
+    """
+    filtro = f'enlace="{enlace}"' if sentido is None else f'enlace="{enlace}",sentido="{sentido}"'
+    return (
+        "(\n"
+        f"  (sum(rate(l3vpn_enlace_bytes_total{{{filtro}}}[1m])) * 8)\n"
+        "  or\n"
+        f'  ((l3vpn_enlace_medicion{{enlace="{enlace}"}} == 0) * -1)\n'
+        ")\n"
+        "and on()\n"
+        f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)"
+    )
+
+
+def caudal_ahora() -> list:
+    """Dos cifras grandes, como la tarjeta de tráfico del laboratorio de telemetría."""
+    nota = (
+        "Suma de RX y TX del extremo que mide, media de un minuto, en bit/s. "
+        "No se suma el contador del otro extremo. "
+        "La licencia gratuita de CHR limita cada interfaz a 1 Mbit/s: "
+        "ámbar a partir de 500 kbit/s y rojo a partir de 900 kbit/s. "
+        "Un pedido HTTP cabe muy por debajo de ese tope. "
+        f"Sin datos si la muestra del colector tiene más de {FRESCURA} s."
+    )
+    umbral = {
+        "mode": "absolute",
+        "steps": [
+            {"color": NEUTRO, "value": None},
+            {"color": OK, "value": 1000},
+            {"color": AVISO, "value": 500000},
+            {"color": FALLO, "value": 900000},
+        ],
+    }
+    tarjetas = []
+    for ident, titulo, x, enlace in (
+        (9, "Caudal PE1 — P1", 0, "PE1 — P1"),
+        (10, "Caudal PE1 — P2", 12, "PE1 — P2"),
+    ):
+        panel = stat(
+            ident,
+            titulo,
+            x,
+            40,
+            12,
+            4,
+            nota + (" Camino principal, ether3." if ident == 9 else " Atajo, ether4."),
+            [objetivo("A", caudal_de(enlace), "RX+TX", True)],
+            [],
+            solo_valor=True,
+        )
+        panel["options"]["colorMode"] = "value"
+        panel["options"]["graphMode"] = "area"
+        panel["options"]["text"] = {"titleSize": 14, "valueSize": 32}
+        panel["fieldConfig"]["defaults"]["unit"] = "bps"
+        panel["fieldConfig"]["defaults"]["decimals"] = 1
+        panel["fieldConfig"]["defaults"]["noValue"] = "Sin datos"
+        panel["fieldConfig"]["defaults"]["mappings"] = [
+            {"type": "value", "options": {"-1": {"text": "Sin medición", "color": NEUTRO}}}
+        ]
+        panel["fieldConfig"]["defaults"]["thresholds"] = umbral
+        tarjetas.append(panel)
+    return tarjetas
+
+
 def trafico_panel() -> dict:
-    return serie(
+    panel = serie(
         8,
-        "Tráfico en PE1, RX y TX",
-        40,
-        6,
-        "Media de un minuto, en bit/s, con muestras de 15 s. "
-        "RX es lo que entra a PE1 por esa interfaz. TX es lo que sale. No están sumados. "
-        "PE1→P1 es ether3–ether2. PE1→P2 es ether4–ether4. El contador se lee en la veth del contenedor; el nombre es el puerto de RouterOS.",
+        "Caudal del núcleo en PE1",
+        44,
+        8,
+        "RX y TX por separado, un extremo por enlace. "
+        "La leyenda dice qué router mide y qué interfaz es. "
+        "No se suma el extremo contrario. "
+        "Si una interfaz no tiene contador, no aparece aquí: su tarjeta dice Sin medición. "
+        "Sin datos es una muestra del colector con más de "
+        f"{FRESCURA} s. La licencia gratuita de CHR corta cada interfaz en 1 Mbit/s.",
         [
             objetivo(
                 "A",
@@ -519,31 +771,39 @@ def trafico_panel() -> dict:
                 ")\n"
                 "* on() group_left()\n"
                 f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)",
-                "{{enlace}} {{sentido}}",
+                "{{enlace}} · {{extremo}} {{interfaz}} · {{sentido}}",
                 False,
             )
         ],
         [
-            por_nombre(
-                "PE1 → P1 (ether3 — ether2) rx",
-                [propiedad("displayName", "PE1→P1 RX"), propiedad("color", {"mode": "fixed", "fixedColor": PRINCIPAL})],
-            ),
-            por_nombre(
-                "PE1 → P1 (ether3 — ether2) tx",
-                [propiedad("displayName", "PE1→P1 TX"), propiedad("color", {"mode": "fixed", "fixedColor": "#4fc3f7"})],
-            ),
-            por_nombre(
-                "PE1 → P2 (ether4 — ether4) rx",
-                [propiedad("displayName", "PE1→P2 RX"), propiedad("color", {"mode": "fixed", "fixedColor": RESPALDO})],
-            ),
-            por_nombre(
-                "PE1 → P2 (ether4 — ether4) tx",
-                [propiedad("displayName", "PE1→P2 TX"), propiedad("color", {"mode": "fixed", "fixedColor": "#ce93d8"})],
-            ),
+            por_nombre(nombre, [propiedad("color", {"mode": "fixed", "fixedColor": color})])
+            for nombre, color in (
+                ("PE1 — P1 · PE1 ether3 · rx", PRINCIPAL),
+                ("PE1 — P1 · PE1 ether3 · tx", "#4fc3f7"),
+                ("P1 — P2 · P1 ether4 · rx", PRINCIPAL),
+                ("P1 — P2 · P1 ether4 · tx", "#4fc3f7"),
+                ("P2 — PE2 · P2 ether3 · rx", PRINCIPAL),
+                ("P2 — PE2 · P2 ether3 · tx", "#4fc3f7"),
+                ("PE1 — P2 · PE1 ether4 · rx", RESPALDO),
+                ("PE1 — P2 · PE1 ether4 · tx", "#ce93d8"),
+                ("P1 — PE2 · P1 ether3 · rx", AVISO),
+                ("P1 — PE2 · P1 ether3 · tx", "#ffe082"),
+            )
         ],
         "bps",
         None,
     )
+    panel["options"]["legend"] = {
+        "displayMode": "table",
+        "placement": "right",
+        "showLegend": True,
+        "calcs": ["lastNotNull", "max"],
+        "sortBy": "Last *",
+        "sortDesc": True,
+    }
+    panel["options"]["tooltip"] = {"mode": "multi", "sort": "desc"}
+    panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 8
+    return panel
 
 
 def tabla(ident, titulo, x, expr, descripcion, renombres, orden) -> dict:
@@ -599,13 +859,28 @@ def detalle_expr(nombre: str) -> str:
     )
 
 
-def envoltura(uid: str, titulo: str, descripcion: str, paneles: list, enlaces: list, variables: list | None = None, refresco: str = "15s") -> dict:
+def anotacion(nombre: str, expr: str, color: str) -> dict:
+    return {
+        "datasource": DS,
+        "enable": True,
+        "expr": expr,
+        "hide": True,
+        "iconColor": color,
+        "name": nombre,
+        "step": "15s",
+        "textFormat": "Primera muestra de 15 s que detectó el cambio. No es el instante del evento.",
+        "titleFormat": nombre,
+        "useValueForTime": False,
+    }
+
+
+def envoltura(uid: str, titulo: str, descripcion: str, paneles: list, enlaces: list, variables: list | None = None, refresco: str = "15s", anotaciones: list | None = None) -> dict:
     return {
         "uid": uid,
         "title": titulo,
         "description": descripcion,
         "tags": ["l3vpn"],
-        "timezone": "browser",
+        "timezone": "America/Mexico_City",
         "editable": False,
         "graphTooltip": 1,
         "liveNow": False,
@@ -625,7 +900,8 @@ def envoltura(uid: str, titulo: str, descripcion: str, paneles: list, enlaces: l
                     "iconColor": "rgba(0, 211, 255, 1)",
                     "name": "Annotations & Alerts",
                     "type": "dashboard",
-                }
+                },
+                *(anotaciones or []),
             ]
         },
         "templating": {"list": variables or []},
@@ -751,7 +1027,30 @@ EN_CAMINO = mapa(
 )
 
 
-def enlace_nucleo(ident, titulo, x, w, nombre, contador) -> dict:
+# Extremos OSPF y el extremo que publica el contador. El otro no se suma.
+INTERFACES = {
+    "PE1 — P1": ("PE1 ether3", "P1 ether2", "PE1 ether3"),
+    "P1 — P2": ("P1 ether4", "P2 ether2", "P1 ether4"),
+    "P2 — PE2": ("P2 ether3", "PE2 ether4", "P2 ether3"),
+    "PE1 — P2": ("PE1 ether4", "P2 ether4", "PE1 ether4"),
+    "P1 — PE2": ("P1 ether3", "PE2 ether2", "P1 ether3"),
+}
+
+
+def _caudal_campos() -> list[dict]:
+    return [
+        propiedad("unit", "bps"),
+        propiedad("decimals", 1),
+        propiedad("noValue", "Sin datos"),
+        propiedad(
+            "mappings",
+            [{"type": "value", "options": {"-1": {"text": "Sin medición", "color": NEUTRO}}}],
+        ),
+    ]
+
+
+def enlace_nucleo(ident, titulo, x, w, nombre, con_bfd: bool) -> dict:
+    extremo_a, extremo_b, medido = INTERFACES[nombre]
     estado = (
         f'l3vpn_enlace_estado{{enlace="{nombre}"}}\n'
         "and ignoring (enlace, papel, trafico)\n"
@@ -759,54 +1058,55 @@ def enlace_nucleo(ident, titulo, x, w, nombre, contador) -> dict:
     )
     activo = (
         f'l3vpn_enlace_en_camino{{enlace="{nombre}"}}\n'
-        "and ignoring (enlace)\n"
+        "and ignoring (enlace, origen)\n"
         f"((time() - l3vpn_camino_muestra_timestamp_seconds) < {FRESCURA})"
     )
     objetivos = [
         objetivo("A", estado, "Enlace", True),
-        objetivo("B", activo, "Ruta de PE1", True),
+        objetivo("B", activo, "{{origen}}", True),
+        objetivo("C", caudal_de(nombre, "rx"), f"RX · {medido}", True),
+        objetivo("D", caudal_de(nombre, "tx"), f"TX · {medido}", True),
     ]
     cambios = [
         por_ref("A", [propiedad("mappings", ESTADO_ENLACE), propiedad("decimals", 0)]),
         por_ref("B", [propiedad("mappings", EN_CAMINO), propiedad("decimals", 0)]),
+        por_ref("C", _caudal_campos()),
+        por_ref("D", _caudal_campos()),
     ]
     nota = (
+        f"Interfaces {extremo_a} y {extremo_b}. "
+        f"RX y TX son el contador de {medido}; el otro extremo no se suma. "
         "«disponible» exige Full en los dos extremos OSPF. "
-        "«en el camino» sale de la ruta instalada en PE1: principal usa PE1—P1, P1—P2 y P2—PE2; "
-        "respaldo usa PE1—P2 y P2—PE2; el costo 101 por ether3 usa PE1—P1 y P1—PE2. "
-        "Un enlace de respaldo disponible se queda en verde y «fuera del camino». Caído es rojo."
+        "Instalado es el salto que sale de PE1; inferido es el tramo que se deduce. "
+        "Sin medición: esa interfaz no publicó contador. Sin datos: la muestra venció."
     )
-    if contador:
-        consulta = (
-            f'(sum(rate(l3vpn_enlace_bytes_total{{enlace="{contador}"}}[1m])) * 8)\n'
-            "* on() group_left()\n"
-            f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)"
-        )
-        objetivos.append(objetivo("C", consulta, "RX+TX", True))
-        cambios.append(
-            por_ref("C", [propiedad("unit", "bps"), propiedad("decimals", 1), propiedad("noValue", "—")])
-        )
-        nota += " RX+TX suma las dos direcciones medidas solo en PE1."
-    else:
-        nota += " Este enlace no tiene contador de tráfico en el colector."
-    panel = stat(ident, titulo, x, 20, w, 4, nota, objetivos, cambios)
+    panel = stat(ident, f"{titulo} · {extremo_a} / {extremo_b}", x, 21, w, 4, nota, objetivos, cambios)
+    panel["options"]["colorMode"] = "value"
     panel["options"]["text"] = {"titleSize": 12, "valueSize": 16}
+    panel["links"] = [
+        {"title": "Vecinos OSPF de los dos extremos", "url": url_detalle("OSPF", "$__all", "núcleo"), "targetBlank": False},
+        {"title": "Historial RX/TX", "url": url_detalle("OSPF", "$__all", "núcleo", 8), "targetBlank": False},
+    ]
+    if con_bfd:
+        panel["links"].append(
+            {"title": "Sesiones BFD", "url": url_detalle("BFD", "$__all", "núcleo"), "targetBlank": False}
+        )
     return panel
 
 
 def mapa_nucleo() -> list:
     return [
-        enlace_nucleo(30, "PE1 — P1", 0, 5, "PE1 — P1", "PE1 → P1 (ether3 — ether2)"),
-        enlace_nucleo(31, "P1 — P2", 5, 5, "P1 — P2", None),
-        enlace_nucleo(32, "P2 — PE2", 10, 5, "P2 — PE2", None),
-        enlace_nucleo(33, "PE1 — P2", 15, 5, "PE1 — P2", "PE1 → P2 (ether4 — ether4)"),
-        enlace_nucleo(34, "P1 — PE2", 20, 4, "P1 — PE2", None),
+        enlace_nucleo(30, "PE1 — P1", 0, 5, "PE1 — P1", True),
+        enlace_nucleo(31, "P1 — P2", 5, 5, "P1 — P2", True),
+        enlace_nucleo(32, "P2 — PE2", 10, 5, "P2 — PE2", True),
+        enlace_nucleo(33, "PE1 — P2", 15, 5, "PE1 — P2", False),
+        enlace_nucleo(34, "P1 — PE2", 20, 4, "P1 — PE2", False),
     ]
 
 
 def rutas_vrf() -> dict:
     consulta = (
-        "l3vpn_vrf_ruta\n"
+        'l3vpn_vrf_ruta{prefijo="10.20.20.0/24",vrf=~"$vrf"}\n'
         "and ignoring (vrf, prefijo, siguiente_salto, interfaz, etiqueta_transporte, etiqueta_vpn, salto_bgp, estado)\n"
         f"((time() - l3vpn_detalle_muestra_timestamp_seconds) < {FRESCURA})"
     )
@@ -888,6 +1188,74 @@ def rutas_vrf() -> dict:
     return panel
 
 
+def ultima_muestra() -> list:
+    nota = (
+        "Edad de la muestra, no del evento. "
+        f"Por debajo de {FRESCURA} s se lee el número. "
+        "«atrasada» nombra la fuente que superó ese plazo: Colector, Sondas o Ruta de PE1."
+    )
+    # Debajo del mapa: las tarjetas de arriba ocupan y=0..3; el mapa empieza en y=4.
+    fila = 4 + mapa_flujo.ALTO
+    consultas = (
+        (51, "Colector", 0, "(time() - l3vpn_collector_muestra_timestamp_seconds)"),
+        (52, "Sondas", 8, "(time() - max(l3vpn_servicio_muestra_timestamp_seconds))"),
+        (53, "Ruta de PE1", 16, "(time() - l3vpn_camino_muestra_timestamp_seconds)"),
+    )
+    paneles = []
+    for ident, titulo, x, expr in consultas:
+        panel = stat(
+            ident,
+            "",
+            x,
+            fila,
+            8,
+            1,
+            nota,
+            [objetivo("A", expr, titulo, True)],
+            [
+                por_ref(
+                    "A",
+                    [
+                        propiedad("unit", f"suffix:s · {titulo}"),
+                        propiedad("decimals", 0),
+                        propiedad(
+                            "mappings",
+                            [
+                                {
+                                    "type": "range",
+                                    "options": {
+                                        "from": FRESCURA,
+                                        "to": 1000000000,
+                                        "result": {
+                                            "text": f"atrasada · {titulo}",
+                                            "color": FALLO,
+                                            "index": 0,
+                                        },
+                                    },
+                                }
+                            ],
+                        ),
+                    ],
+                )
+            ],
+            solo_valor=True,
+        )
+        panel["options"]["colorMode"] = "value"
+        panel["options"]["textMode"] = "value"
+        panel["options"]["text"] = {"titleSize": 1, "valueSize": 14}
+        panel["options"]["justifyMode"] = "center"
+        panel["transparent"] = True
+        panel["fieldConfig"]["defaults"]["thresholds"] = {
+            "mode": "absolute",
+            "steps": [
+                {"color": OK, "value": None},
+                {"color": FALLO, "value": FRESCURA},
+            ],
+        }
+        paneles.append(panel)
+    return paneles
+
+
 def tablero() -> dict:
     nota_ospf = (
         f"Operativas sobre {OSPF_VISTAS}. Cada adyacencia se cuenta una vez por extremo: "
@@ -912,45 +1280,72 @@ def tablero() -> dict:
         "l3vpn-operacion",
         "Operación de la L3VPN empresarial",
         (
-            "Primera pantalla: servicio de las dos empresas, camino de PE1 a PE2 y cronología. "
-            "Un clic en un protocolo abre el vecino, la interfaz y el estado nativo. "
-            f"Muestreo del servicio cada 15 s. Una muestra con más de {FRESCURA} s deja de mostrarse. "
-            "La topología completa sigue en TopoViewer y los paquetes en Wireshark."
+            "Primera pantalla: salud de las dos empresas, camino de PE1 a PE2 y el núcleo. "
+            "La cronología queda debajo del mapa. Duraciones, enlaces y caudal están en el detalle. "
+            f"Muestreo cada 15 s. Una muestra con más de {FRESCURA} s se lee como Sin datos."
         ),
         [
-            tarjeta_empresa(2, "Sucursal A", "A", 0),
-            tarjeta_empresa(3, "Sucursal B", "B", 7),
-            camino_activo(),
-            plano(5, "OSPF", 0, "l3vpn_ospf_vecino", OSPF_VISTAS, "OSPF", nota_ospf),
-            plano(14, "LDP", 6, "l3vpn_ldp_sesion", LDP_VISTAS, "LDP", nota_ldp),
-            plano(15, "MP-BGP VPNv4", 12, "l3vpn_vpnv4_sesion", VPN_SESIONES, "VPNv4", nota_vpn),
-            plano(16, "eBGP de acceso", 18, "l3vpn_ebgp_sesion", EBGP_SESIONES, "eBGP", nota_ebgp),
+            tarjeta_empresa(2, "Sucursal A", "A", 0, compacto=True),
+            tarjeta_empresa(3, "Sucursal B", "B", 4, compacto=True),
+            camino_activo(compacto=True),
+            plano(5, "OSPF", 12, "l3vpn_ospf_vecino", OSPF_VISTAS, "OSPF", nota_ospf, compacto=True),
+            plano(14, "LDP", 15, "l3vpn_ldp_sesion", LDP_VISTAS, "LDP", nota_ldp, compacto=True),
+            plano(15, "VPNv4", 18, "l3vpn_vpnv4_sesion", VPN_SESIONES, "VPNv4", nota_vpn, compacto=True),
+            plano(16, "eBGP", 21, "l3vpn_ebgp_sesion", EBGP_SESIONES, "eBGP", nota_ebgp, compacto=True),
+            mapa_flujo.panel(DS, FRESCURA),
+            *ultima_muestra(),
             cronologia(),
-            *tiempos(),
-            *mapa_nucleo(),
-            rutas_vrf(),
-            latencia_panel(),
-            trafico_panel(),
         ],
         [
-            enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle?${__url_time_range}"),
+            enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle"),
             enlace_dashboard("Recursos de la VM", "/d/l3vpn-recursos"),
+        ],
+        anotaciones=[
+            anotacion(
+                "Cambio de camino",
+                "changes((max without (siguiente_salto, interfaz, extremo) (l3vpn_camino_estado))[45s:15s]) > 0",
+                PRINCIPAL,
+            ),
+            anotacion(
+                "Cambio de BFD P1–P2",
+                'changes((l3vpn_bfd_estado{peer="10.0.24.1",interfaz="ether4"})[45s:15s]) > 0',
+                FALLO,
+            ),
+            anotacion(
+                "Cambio de servicio",
+                "changes((l3vpn_servicio_estado)[45s:15s]) > 0",
+                VERDE_A,
+            ),
         ],
     )
 
 
-def variable(nombre: str, etiqueta: str, consulta: str) -> dict:
-    opciones = [{"selected": True, "text": "Todos", "value": "$__all"}]
-    opciones.extend({"selected": False, "text": item, "value": item} for item in consulta.split(","))
+def variable(
+    nombre: str,
+    etiqueta: str,
+    consulta: str,
+    valores: list | None = None,
+    *,
+    todos: bool = True,
+) -> dict:
+    if valores is None:
+        valores = [(item, item) for item in consulta.split(",")]
+    opciones = []
+    if todos:
+        opciones.append({"selected": True, "text": "Todos", "value": "$__all"})
+    for indice, (texto, valor) in enumerate(valores):
+        opciones.append({"selected": not todos and indice == 0, "text": texto, "value": valor})
+    consulta = ",".join(valor for _texto, valor in valores)
+    actual = opciones[0]
     return {
         "name": nombre,
         "label": etiqueta,
         "type": "custom",
         "query": consulta,
         "options": opciones,
-        "current": {"selected": True, "text": "Todos", "value": "$__all"},
-        "includeAll": True,
-        "allValue": ".*",
+        "current": {"selected": True, "text": actual["text"], "value": actual["value"]},
+        "includeAll": todos,
+        "allValue": ".*" if todos else None,
         "multi": False,
         "hide": 0,
         "skipUrlSync": False,
@@ -1019,11 +1414,11 @@ COLUMNAS_SESION = [
     "Router",
     "Vecino",
     "Estado nativo",
-    "En estado",
+    "Tiempo nativo",
     "Atención",
     "VRF",
     "Interfaz o VRF",
-    "Observado desde",
+    "Observado al menos desde",
     "AS remoto",
     "Prefijos",
 ]
@@ -1042,8 +1437,12 @@ def tablero_detalle() -> dict:
         "VPNv4 solo desde PE1. eBGP desde el PE, con el AS remoto y los prefijos recibidos. "
         "«Vecino ausente» es una consulta completa que ya no lista ese vecino. "
         "«Sin datos» es una consulta fallida o una muestra vencida. "
-        "«En estado» es el temporizador que publica RouterOS. LDP no trae ese tiempo y la celda queda vacía. «Observado desde» es el reloj de este proceso "
-        "y vuelve a empezar si el colector se reinicia.",
+        "Cada fila de OSPF, LDP y BFD es la vista local de un extremo, no una sesión única. "
+        "VPNv4 es una sesión, leída solo en PE1. eBGP es una sesión por acceso, leída en el PE. "
+        "«Tiempo nativo» es el temporizador de RouterOS. LDP no lo publica y la celda dice Sin dato. "
+        "«Observado al menos desde» es el reloj de este proceso mientras la evidencia no se interrumpe. "
+        "Un reinicio del colector vuelve a empezar ese reloj. "
+        "Debajo están las duraciones del intervalo, los cinco enlaces, la ruta y el caudal.",
     )
     tabla_panel["targets"] = [
         {**objetivo("A", filtro_sesion("l3vpn_sesion_estado"), "", True), "format": "table", "instant": True},
@@ -1127,11 +1526,11 @@ def tablero_detalle() -> dict:
                     "estado": "Estado nativo",
                     "as_remoto": "AS remoto",
                     "atencion": "Atención",
-                    "Value #B": "En estado",
-                    "Value #C": "Observado desde",
+                    "Value #B": "Tiempo nativo",
+                    "Value #C": "Observado al menos desde",
                     "Value #D": "Prefijos",
-                    "Value 1": "En estado",
-                    "Value 2": "Observado desde",
+                    "Value 1": "Tiempo nativo",
+                    "Value 2": "Observado al menos desde",
                     "Value 3": "Prefijos",
                 },
             },
@@ -1180,23 +1579,300 @@ def tablero_detalle() -> dict:
                     propiedad("custom.cellOptions", {"type": "color-text"}),
                 ],
             ),
-            por_nombre("En estado", [propiedad("unit", "s"), propiedad("decimals", 0)]),
-            por_nombre("Observado desde", [propiedad("unit", "dateTimeFromNow")]),
+            por_nombre(
+                "Tiempo nativo",
+                [propiedad("unit", "s"), propiedad("decimals", 0), propiedad("noValue", "Sin dato")],
+            ),
+            por_nombre(
+                "Observado al menos desde",
+                [propiedad("unit", "dateTimeFromNow"), propiedad("noValue", "Sin dato")],
+            ),
             por_nombre("Prefijos", [propiedad("decimals", 0)]),
         ],
     }
+    tabla_panel["gridPos"]["h"] = 10
+    tabla_panel["gridPos"]["y"] = 19
+    duraciones = tiempos()
+    for panel_duracion in duraciones:
+        panel_duracion["gridPos"]["y"] = 29
+        panel_duracion["gridPos"]["h"] = 4
+    enlaces = mapa_nucleo()
+    for panel_enlace in enlaces:
+        panel_enlace["gridPos"]["y"] = 33
+    ruta = rutas_vrf()
+    ruta["gridPos"]["y"] = 10
+    ruta["gridPos"]["h"] = 5
+    latencia = latencia_panel()
+    latencia["gridPos"]["y"] = 4
+    latencia["gridPos"]["h"] = 6
+    caudales = caudal_ahora()
+    for panel_caudal in caudales:
+        panel_caudal["gridPos"]["y"] = 37
+    trafico = trafico_panel()
+    trafico["gridPos"]["y"] = 41
+    sesiones = tiempo_medio()
+    sesiones["gridPos"]["y"] = 15
     return envoltura(
         "l3vpn-detalle",
         "Detalle de protocolos",
-        "Filtro por protocolo, router y VRF. Las anomalías quedan arriba. "
-        "OSPF y LDP se cuentan por extremo. BFD lista los vecinos configurados, también por extremo. "
+        "Arriba, la empresa elegida: sonda HTTP, latencia, duración por estado y la ruta de su VRF. "
+        "Debajo, el filtro por protocolo, router y VRF. "
+        "OSPF, LDP y BFD son la vista local de cada extremo. VPNv4 es una sesión leída en PE1. "
+        "eBGP es una sesión por acceso, leída en el PE. "
         "La sesión LDP no es el estado físico del enlace.",
-        [tiempo_medio(), tabla_panel],
-        [enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion?${__url_time_range}")],
         [
+            sonda_empresa(),
+            duracion_empresa(),
+            latencia,
+            ruta,
+            sesiones,
+            tabla_panel,
+            *duraciones,
+            *enlaces,
+            *caudales,
+            trafico,
+        ],
+        [
+            enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion"),
+            enlace_dashboard("Recursos de la VM", "/d/l3vpn-recursos"),
+        ],
+        [
+            variable("empresa", "Empresa", "A,B"),
             variable("protocolo", "Protocolo", "OSPF,LDP,VPNv4,eBGP,BFD"),
             variable("router", "Router", "PE1,PE2,P1,P2"),
-            variable("vrf", "VRF", "núcleo,vpn,CUST · empresa A,CUST_B · empresa B"),
+            variable(
+                "vrf",
+                "VRF",
+                "",
+                [
+                    ("núcleo", "núcleo"),
+                    ("vpn", "vpn"),
+                    ("CUST · empresa A", "CUST · empresa A"),
+                    ("CUST_B · empresa B", "CUST_B · empresa B"),
+                ],
+            ),
+        ],
+    )
+
+
+def tablero_enlace() -> dict:
+    """Vista de un enlace del núcleo abierta desde el mapa."""
+    nota = (
+        "Interfaces, estado OSPF de los dos extremos e histórico RX/TX del extremo medido. "
+        "El mapa abre esta vista con el enlace elegido; el rango y la zona horaria se copian de la portada."
+    )
+    estado = (
+        'l3vpn_enlace_estado{enlace=~"$enlace"}\n'
+        "and ignoring (enlace, papel, trafico)\n"
+        f"((time() - l3vpn_detalle_muestra_timestamp_seconds) < {FRESCURA})"
+    )
+    activo = (
+        'l3vpn_enlace_en_camino{enlace=~"$enlace"}\n'
+        "and ignoring (enlace, origen)\n"
+        f"((time() - l3vpn_camino_muestra_timestamp_seconds) < {FRESCURA})"
+    )
+    resumen = stat(
+        2,
+        "Estado del enlace",
+        0,
+        0,
+        8,
+        5,
+        nota,
+        [
+            objetivo("A", estado, "Enlace", True),
+            objetivo("B", activo, "{{origen}}", True),
+            objetivo(
+                "C",
+                (
+                    '(\n'
+                    '  (sum(rate(l3vpn_enlace_bytes_total{enlace=~"$enlace",sentido="rx"}[1m])) * 8)\n'
+                    "  or\n"
+                    '  ((l3vpn_enlace_medicion{enlace=~"$enlace"} == 0) * -1)\n'
+                    ")\n"
+                    "and on()\n"
+                    f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)"
+                ),
+                "RX",
+                True,
+            ),
+            objetivo(
+                "D",
+                (
+                    '(\n'
+                    '  (sum(rate(l3vpn_enlace_bytes_total{enlace=~"$enlace",sentido="tx"}[1m])) * 8)\n'
+                    "  or\n"
+                    '  ((l3vpn_enlace_medicion{enlace=~"$enlace"} == 0) * -1)\n'
+                    ")\n"
+                    "and on()\n"
+                    f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)"
+                ),
+                "TX",
+                True,
+            ),
+        ],
+        [
+            por_ref("A", [propiedad("mappings", ESTADO_ENLACE), propiedad("decimals", 0)]),
+            por_ref("B", [propiedad("mappings", EN_CAMINO), propiedad("decimals", 0)]),
+            por_ref("C", _caudal_campos()),
+            por_ref("D", _caudal_campos()),
+        ],
+    )
+    resumen["options"]["colorMode"] = "value"
+    resumen["options"]["text"] = {"titleSize": 12, "valueSize": 18}
+
+    extremos = {
+        "PE1 — P1": (("PE1", "ether3"), ("P1", "ether2")),
+        "P1 — P2": (("P1", "ether4"), ("P2", "ether2")),
+        "P2 — PE2": (("P2", "ether3"), ("PE2", "ether4")),
+        "PE1 — P2": (("PE1", "ether4"), ("P2", "ether4")),
+        "P1 — PE2": (("P1", "ether3"), ("PE2", "ether2")),
+    }
+    # Una sola consulta; la tabla filtra por el enlace elegido vía label join.
+    ospf = (
+        'l3vpn_ospf_vecino{inventario="si"}\n'
+        "and on()\n"
+        f"((time() - l3vpn_detalle_muestra_timestamp_seconds) < {FRESCURA})"
+    )
+    tabla_ospf = base(
+        3,
+        "table",
+        "Extremos OSPF",
+        8,
+        0,
+        16,
+        5,
+        "Cada fila es la vista local de un extremo. «disponible» en la tarjeta exige Full en los dos.",
+    )
+    tabla_ospf["targets"] = [{**objetivo("A", ospf, "", True), "format": "table", "instant": True}]
+    tabla_ospf["options"] = {
+        "showHeader": True,
+        "sortBy": [{"displayName": "Router", "desc": False}],
+        "footer": {"show": False},
+        "cellHeight": "sm",
+    }
+    # Filtra a los extremos del enlace seleccionado con una transformación: no hay
+    # variable de interfaz. Se listan todos y el título aclara el mapeo.
+    tabla_ospf["transformations"] = [
+        {"id": "labelsToFields", "options": {"mode": "columns"}},
+        {
+            "id": "filterByValue",
+            "options": {
+                "filters": [
+                    {
+                        "fieldName": "router",
+                        "config": {
+                            "id": "regex",
+                            "options": {"value": "^(PE1|PE2|P1|P2)$"},
+                        },
+                    }
+                ],
+                "type": "include",
+                "match": "any",
+            },
+        },
+        {
+            "id": "organize",
+            "options": {
+                "excludeByName": {
+                    "Time": True,
+                    "Value": True,
+                    "__name__": True,
+                    "job": True,
+                    "instance": True,
+                    "inventario": True,
+                },
+                "renameByName": {
+                    "router": "Router",
+                    "vecino": "Vecino",
+                    "interfaz": "Interfaz",
+                    "estado": "Estado",
+                },
+                "indexByName": {"router": 0, "interfaz": 1, "vecino": 2, "estado": 3},
+            },
+        },
+    ]
+    tabla_ospf["fieldConfig"] = {
+        "defaults": {"noValue": "Sin datos", "custom": {"align": "auto", "filterable": True}},
+        "overrides": [
+            por_nombre(
+                "Estado",
+                [
+                    propiedad("mappings", ESTADO_TEXTO),
+                    propiedad("custom.cellOptions", {"type": "color-text"}),
+                ],
+            )
+        ],
+    }
+    # Nota con el mapa de extremos del enlace activo, para orientarse en la tabla.
+    mapa = " · ".join(
+        f"{nombre}: {a[0]} {a[1]} ↔ {b[0]} {b[1]}" for nombre, (a, b) in extremos.items()
+    )
+    tabla_ospf["description"] += f" Extremos por enlace: {mapa}."
+
+    historico = serie(
+        4,
+        "RX / TX del extremo medido",
+        5,
+        10,
+        "Bit/s del contador de un solo extremo. No se suma el otro. "
+        "Sin medición: esa interfaz no publicó contador.",
+        [
+            objetivo(
+                "A",
+                (
+                    'sum by (sentido, extremo, interfaz) (\n'
+                    '  rate(l3vpn_enlace_bytes_total{enlace=~"$enlace"}[1m])\n'
+                    ") * 8\n"
+                    "* on() group_left()\n"
+                    f"(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool {FRESCURA}) == 1)"
+                ),
+                "{{sentido}} · {{extremo}} {{interfaz}}",
+                False,
+            )
+        ],
+        [
+            por_nombre(nombre, [propiedad("color", {"mode": "fixed", "fixedColor": color})])
+            for nombre, color in (
+                ("rx · PE1 ether3", PRINCIPAL),
+                ("tx · PE1 ether3", "#4fc3f7"),
+                ("rx · P1 ether4", PRINCIPAL),
+                ("tx · P1 ether4", "#4fc3f7"),
+                ("rx · P2 ether3", PRINCIPAL),
+                ("tx · P2 ether3", "#4fc3f7"),
+                ("rx · PE1 ether4", RESPALDO),
+                ("tx · PE1 ether4", "#ce93d8"),
+                ("rx · P1 ether3", AVISO),
+                ("tx · P1 ether3", "#ffe082"),
+            )
+        ],
+        "bps",
+        1,
+    )
+    historico["options"]["legend"] = {
+        "displayMode": "table",
+        "placement": "right",
+        "showLegend": True,
+        "calcs": ["lastNotNull", "max"],
+    }
+    return envoltura(
+        "l3vpn-enlace",
+        "Detalle del enlace",
+        "Interfaces, estado e histórico RX/TX de un enlace del núcleo. "
+        "Se abre desde el mapa con el rango y la zona horaria de la portada.",
+        [resumen, tabla_ospf, historico],
+        [
+            enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion"),
+            enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle"),
+        ],
+        [
+            variable(
+                "enlace",
+                "Enlace",
+                "",
+                [(nombre, nombre) for nombre in INTERFACES],
+                todos=False,
+            )
         ],
     )
 
@@ -1309,8 +1985,8 @@ def tablero_recursos() -> dict:
             ),
         ],
         [
-            enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion?${__url_time_range}"),
-            enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle?${__url_time_range}"),
+            enlace_dashboard("Volver a Operación", "/d/l3vpn-operacion"),
+            enlace_dashboard("Detalle de protocolos", "/d/l3vpn-detalle"),
         ],
         [variable("grupo", "Grupo", "router,aplicacion,monitoreo")],
         refresco="30s",
@@ -1322,10 +1998,16 @@ def main() -> None:
     salidas = {
         DESTINO: tablero(),
         DESTINO.with_name("detalle-l3vpn.json"): tablero_detalle(),
+        DESTINO.with_name("detalle-enlace.json"): tablero_enlace(),
         DESTINO.with_name("recursos-l3vpn.json"): tablero_recursos(),
     }
     for ruta, documento in salidas.items():
-        if documento["uid"] not in {"l3vpn-operacion", "l3vpn-detalle", "l3vpn-recursos"}:
+        if documento["uid"] not in {
+            "l3vpn-operacion",
+            "l3vpn-detalle",
+            "l3vpn-enlace",
+            "l3vpn-recursos",
+        }:
             raise SystemExit(ruta.name)
         texto = json.dumps(documento, ensure_ascii=False, indent=2) + "\n"
         ruta.write_text(texto, encoding="utf-8")

@@ -5,7 +5,7 @@
   "tags": [
     "l3vpn"
   ],
-  "timezone": "browser",
+  "timezone": "America/Mexico_City",
   "editable": false,
   "graphTooltip": 1,
   "liveNow": false,
@@ -92,7 +92,7 @@
       "type": "link",
       "icon": "apps",
       "tooltip": "Volver a Operación",
-      "url": "/d/l3vpn-operacion?${__url_time_range}",
+      "url": "/d/l3vpn-operacion",
       "targetBlank": false,
       "keepTime": true,
       "includeVars": false,
@@ -103,7 +103,7 @@
       "type": "link",
       "icon": "apps",
       "tooltip": "Detalle de protocolos",
-      "url": "/d/l3vpn-detalle?${__url_time_range}",
+      "url": "/d/l3vpn-detalle",
       "targetBlank": false,
       "keepTime": true,
       "includeVars": false,
@@ -348,7 +348,7 @@
           "sort": "desc"
         },
         "timezone": [
-          "browser"
+          "America/Mexico_City"
         ]
       },
       "fieldConfig": {
@@ -452,7 +452,7 @@
           "sort": "desc"
         },
         "timezone": [
-          "browser"
+          "America/Mexico_City"
         ]
       },
       "fieldConfig": {

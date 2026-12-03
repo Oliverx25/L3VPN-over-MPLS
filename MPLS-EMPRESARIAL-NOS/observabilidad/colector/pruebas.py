@@ -10,6 +10,9 @@ from colector import (
     clasificar_bfd,
     clasificar_ruta,
     enlaces_del_camino,
+    origen_del_enlace,
+    papel_enlace,
+    vista_enlace,
     estado_enlace,
     extraer_json,
     filas_ospf,
@@ -111,6 +114,24 @@ class Inventario(unittest.TestCase):
             {"PE1 — P1", "P1 — PE2"},
         )
         self.assertEqual(enlaces_del_camino({"clase": 0}), set())
+        self.assertEqual(origen_del_enlace({"clase": 1}, "PE1 — P1"), "instalado")
+        self.assertEqual(origen_del_enlace({"clase": 1}, "P2 — PE2"), "inferido")
+        self.assertEqual(origen_del_enlace({"clase": 1}, "P1 — PE2"), "no")
+        self.assertEqual(
+            origen_del_enlace({"clase": 3, "metrica": 101, "interfaz": "ether3"}, "P1 — PE2"),
+            "inferido",
+        )
+        self.assertEqual(vista_enlace(3, "no"), 0)
+        self.assertEqual(vista_enlace(0, "no"), 1)
+        self.assertEqual(vista_enlace(1, "instalado"), 3)
+        self.assertEqual(vista_enlace(1, "inferido"), 4)
+        principal = {"clase": 1}
+        self.assertEqual(papel_enlace(principal, "PE1 — P1"), 3)
+        self.assertEqual(papel_enlace(principal, "P2 — PE2"), 6)
+        self.assertEqual(papel_enlace(principal, "PE1 — P2"), 2)
+        self.assertEqual(papel_enlace({"clase": 2}, "P2 — PE2"), 7)
+        self.assertEqual(papel_enlace({"clase": 0}, "PE1 — P1"), 1)
+        self.assertEqual(papel_enlace(None, "PE1 — P1"), 0)
 
     def test_etiquetas_de_la_vrf_salen_del_json(self) -> None:
         doc = {

@@ -6,14 +6,15 @@ Cada 15 s pregunta, sin cambiar configuración:
 - ``/salud`` desde ``pc-a`` y desde ``pc-b``, por la red del cliente
 - la ruta que PE1 tiene instalada hacia la loopback de PE2
 - la sesión BFD de P1 hacia P2
-- los contadores de bytes de los dos enlaces de PE1
+- los contadores de bytes de los cinco enlaces del núcleo, un extremo cada uno
 - vecindades OSPF, sesiones LDP, la sesión VPNv4 y el eBGP de acceso
 
 La fuente es la API REST de RouterOS 7.24.5 en la red de gestión.
 El JSON se normaliza al mismo formato interno que consumen los
 tableros. No se copian métricas del laboratorio FRR. RouterOS no
-publica el tiempo en estado de LDP ni contadores por etiqueta; esos
-huecos quedan vacíos. Los bytes salen de la veth del contenedor.
+publica el tiempo en estado de LDP: el tablero lo deja en «Sin dato».
+Los bytes salen de una sola veth por enlace del núcleo, sin sumar el
+extremo contrario.
 """
 
 from __future__ import annotations
@@ -70,9 +71,14 @@ EBGPS = (
     ("pe2", "CUST", "192.168.2.1", "CE2 · centro A", "CUST · empresa A"),
     ("pe2", "CUST_B", "192.168.12.1", "CE · centro B", "CUST_B · empresa B"),
 )
-ENLACES = (
-    ("eth2", "PE1 → P1 (ether3 — ether2)", "PE1 ether3 — P1 ether2"),
-    ("eth3", "PE1 → P2 (ether4 — ether4)", "PE1 ether4 — P2 ether4"),
+# Un extremo por enlace. etherN de RouterOS es eth(N-1) en el contenedor:
+# ether1 es la gestión. No se suma el contador del otro extremo.
+MEDICION = (
+    ("pe1", "eth2", "PE1 — P1", "PE1", "ether3"),
+    ("p", "eth3", "P1 — P2", "P1", "ether4"),
+    ("p2", "eth2", "P2 — PE2", "P2", "ether3"),
+    ("pe1", "eth3", "PE1 — P2", "PE1", "ether4"),
+    ("p", "eth2", "P1 — PE2", "P1", "ether3"),
 )
 
 # Inventario sacado de mpls-empresa.clab.yml y de configs/*/frr.conf.
@@ -366,16 +372,15 @@ def guion_router(nodo: str) -> str:
     return "".join(partes)
 
 
-GUION_CONTADORES = """
-echo '---ETH2RX---'
-cat /sys/class/net/eth2/statistics/rx_bytes
-echo '---ETH2TX---'
-cat /sys/class/net/eth2/statistics/tx_bytes
-echo '---ETH3RX---'
-cat /sys/class/net/eth3/statistics/rx_bytes
-echo '---ETH3TX---'
-cat /sys/class/net/eth3/statistics/tx_bytes
-"""
+def guion_contadores(ifaces: list[str]) -> str:
+    lineas = []
+    for iface in ifaces:
+        marca = iface.upper()
+        lineas.append(f"echo '---{marca}RX---'")
+        lineas.append(f"cat /sys/class/net/{iface}/statistics/rx_bytes || echo ERR")
+        lineas.append(f"echo '---{marca}TX---'")
+        lineas.append(f"cat /sys/class/net/{iface}/statistics/tx_bytes || echo ERR")
+    return "\n".join(lineas) + "\n"
 
 
 def interpretar_sonda(texto: str, empresa: str) -> dict:
@@ -841,22 +846,73 @@ def interpretar_ruta_vrf(doc, vrf: str) -> dict:
     }
 
 
-def enlaces_del_camino(camino: dict | None) -> set[str]:
-    """Enlaces del núcleo que explica la ruta instalada en PE1."""
+def origen_del_enlace(camino: dict | None, nombre: str) -> str:
+    """instalado: el salto de PE1 sale por ese enlace. inferido: el resto del
+    recorrido se deduce de ese salto y de la topología. no: no está en el camino.
+    """
     if not camino:
-        return set()
+        return "no"
     clase = camino.get("clase")
     if clase == 1:
-        return {"PE1 — P1", "P1 — P2", "P2 — PE2"}
+        if nombre == "PE1 — P1":
+            return "instalado"
+        if nombre in {"P1 — P2", "P2 — PE2"}:
+            return "inferido"
+    elif clase == 2:
+        if nombre == "PE1 — P2":
+            return "instalado"
+        if nombre == "P2 — PE2":
+            return "inferido"
+    elif clase == 3 and camino.get("metrica") == 101 and camino.get("interfaz") == "ether3":
+        if nombre == "PE1 — P1":
+            return "instalado"
+        if nombre == "P1 — PE2":
+            return "inferido"
+    elif clase == 3 and camino.get("interfaz") == "ether3" and nombre == "PE1 — P1":
+        return "instalado"
+    elif clase == 3 and camino.get("interfaz") == "ether4" and nombre == "PE1 — P2":
+        return "instalado"
+    return "no"
+
+
+def enlaces_del_camino(camino: dict | None) -> set[str]:
+    """Enlaces del núcleo que explica la ruta instalada en PE1."""
+    return {nombre for nombre, *_resto in ENLACES_NUCLEO if origen_del_enlace(camino, nombre) != "no"}
+
+
+def papel_enlace(camino: dict | None, nombre: str) -> int:
+    """Color del trazo. 0 sin datos, 1 sin ruta, 2 fuera, 3 principal,
+    4 respaldo, 5 otro, 6 principal inferido, 7 respaldo inferido, 8 otro inferido.
+    """
+    if not isinstance(camino, dict):
+        return 0
+    if camino.get("clase") == 0:
+        return 1
+    origen = origen_del_enlace(camino, nombre)
+    if origen == "no":
+        return 2
+    inferido = origen == "inferido"
+    clase = camino.get("clase")
+    if clase == 1:
+        return 6 if inferido else 3
     if clase == 2:
-        return {"PE1 — P2", "P2 — PE2"}
-    if clase == 3 and camino.get("metrica") == 101 and camino.get("interfaz") == "ether3":
-        return {"PE1 — P1", "P1 — PE2"}
-    if clase == 3 and camino.get("interfaz") == "ether3":
-        return {"PE1 — P1"}
-    if clase == 3 and camino.get("interfaz") == "ether4":
-        return {"PE1 — P2"}
-    return set()
+        return 7 if inferido else 4
+    if clase == 3:
+        return 8 if inferido else 5
+    return 0
+
+
+def vista_enlace(estado: int, origen: str) -> int:
+    """0 sin datos, 1 caído, 2 disponible y fuera del camino, 3 en camino por el salto, 4 inferido."""
+    if estado == 3:
+        return 0
+    if estado == 0:
+        return 1
+    if origen == "instalado":
+        return 3
+    if origen == "inferido":
+        return 4
+    return 2
 
 
 def estado_enlace(filas: list[dict], extremos: tuple) -> int:
@@ -1215,11 +1271,30 @@ def leer_router(nodo: str) -> dict:
 
 
 def leer_contadores() -> dict:
-    texto = ejecutar("pe1", ["sh", "-c", GUION_CONTADORES])
-    partes = secciones(texto)
-    valores = {}
-    for marca in ("ETH2RX", "ETH2TX", "ETH3RX", "ETH3TX"):
-        valores[marca] = int(partes[marca].strip())
+    """Lee RX y TX en un solo extremo de cada enlace del núcleo."""
+    por_nodo: dict[str, list[tuple[str, str, str, str]]] = {}
+    for nodo, veth, enlace, extremo, interfaz in MEDICION:
+        por_nodo.setdefault(nodo, []).append((veth, enlace, extremo, interfaz))
+    valores: dict[str, dict] = {}
+    for nodo, filas in por_nodo.items():
+        try:
+            texto = ejecutar(nodo, ["sh", "-c", guion_contadores([fila[0] for fila in filas])])
+            partes = secciones(texto)
+        except (ErrorDocker, OSError, socket.timeout):
+            partes = {}
+        for veth, enlace, extremo, interfaz in filas:
+            rx = partes.get(f"{veth.upper()}RX", "").strip()
+            tx = partes.get(f"{veth.upper()}TX", "").strip()
+            if rx.isdigit() and tx.isdigit():
+                valores[enlace] = {
+                    "ok": True,
+                    "rx": int(rx),
+                    "tx": int(tx),
+                    "extremo": extremo,
+                    "interfaz": interfaz,
+                }
+            else:
+                valores[enlace] = {"ok": False, "extremo": extremo, "interfaz": interfaz}
     valores["cuando"] = time.time()
     return valores
 
@@ -1410,7 +1485,22 @@ def renderizar() -> str:
         Grupo("l3vpn_camino_muestra_timestamp_seconds", "gauge", "Instante Unix de la lectura de ruta en PE1."),
         Grupo("l3vpn_bfd_estado", "gauge", "1 si el BFD P1–P2 está up, 0 si está caído o ausente."),
         Grupo("l3vpn_bfd_muestra_timestamp_seconds", "gauge", "Instante Unix de la lectura BFD en P1."),
-        Grupo("l3vpn_enlace_bytes_total", "counter", "Contador del kernel en el extremo PE1 del enlace."),
+        Grupo(
+            "l3vpn_enlace_bytes_total",
+            "counter",
+            "Contador del kernel en un solo extremo del enlace. sentido=rx o tx. No se suma el otro extremo.",
+        ),
+        Grupo("l3vpn_enlace_medicion", "gauge", "1 si ese extremo publicó contadores, 0 si no hay medición."),
+        Grupo(
+            "l3vpn_enlace_vista",
+            "gauge",
+            "0 sin datos, 1 caído, 2 disponible fuera del camino, 3 en camino por el salto instalado, 4 tramo inferido.",
+        ),
+        Grupo(
+            "l3vpn_enlace_papel",
+            "gauge",
+            "0 sin datos, 1 sin ruta, 2 fuera del camino, 3 principal, 4 respaldo, 5 otro, 6 a 8 el mismo papel inferido.",
+        ),
         Grupo(
             "l3vpn_ospf_vecino",
             "gauge",
@@ -1429,7 +1519,11 @@ def renderizar() -> str:
         ),
         Grupo("l3vpn_sesion_prefijos", "gauge", "Prefijos recibidos, solo en VPNv4 y eBGP."),
         Grupo("l3vpn_enlace_estado", "gauge", "1 si los dos OSPF del enlace están en Full, 0 si alguno no, 3 sin datos."),
-        Grupo("l3vpn_enlace_en_camino", "gauge", "1 si la ruta instalada en PE1 usa ese enlace."),
+        Grupo(
+            "l3vpn_enlace_en_camino",
+            "gauge",
+            "1 si la ruta instalada en PE1 usa ese enlace. origen=instalado, inferido o no.",
+        ),
         Grupo("l3vpn_vrf_ruta", "gauge", "1 ruta instalada, 2 ausente, 3 sin datos. Las etiquetas salen de RouterOS."),
         Grupo("l3vpn_vrf_ruta_segundos", "gauge", "Tiempo de la ruta de la VRF, en segundos, cuando RouterOS lo publica."),
         Grupo("l3vpn_servicio_observado_desde_seconds", "gauge", "Instante en que este proceso vio el estado actual de la sonda."),
@@ -1483,12 +1577,20 @@ def renderizar() -> str:
         por_nombre["l3vpn_bfd_estado"].add(bfd["estado"], enlace="P1 — P2", peer="10.0.24.1", interfaz="ether4")
         por_nombre["l3vpn_bfd_muestra_timestamp_seconds"].add(int(bfd["cuando"]))
         por_nombre["l3vpn_bfd_observado_desde_seconds"].add(RELOJ.desde(("bfd",), bfd["estado"], ahora))
-    contadores = MEMORIA["contadores"].valor
-    if contadores:
-        for iface, enlace, extremos in ENLACES:
-            marca = "ETH2" if iface == "eth2" else "ETH3"
-            por_nombre["l3vpn_enlace_bytes_total"].add(contadores[f"{marca}RX"], enlace=enlace, extremos=extremos, sentido="rx")
-            por_nombre["l3vpn_enlace_bytes_total"].add(contadores[f"{marca}TX"], enlace=enlace, extremos=extremos, sentido="tx")
+    contadores = MEMORIA["contadores"].valor if isinstance(MEMORIA["contadores"].valor, dict) else {}
+    for _nodo, _veth, enlace, extremo, interfaz in MEDICION:
+        dato = contadores.get(enlace)
+        ok = isinstance(dato, dict) and dato.get("ok")
+        por_nombre["l3vpn_enlace_medicion"].add(
+            1 if ok else 0, enlace=enlace, extremo=extremo, interfaz=interfaz
+        )
+        if ok:
+            por_nombre["l3vpn_enlace_bytes_total"].add(
+                dato["rx"], enlace=enlace, extremo=extremo, interfaz=interfaz, sentido="rx"
+            )
+            por_nombre["l3vpn_enlace_bytes_total"].add(
+                dato["tx"], enlace=enlace, extremo=extremo, interfaz=interfaz, sentido="tx"
+            )
     filas: list[dict] = []
     for nodo in ("pe1", "pe2", "p", "p2"):
         filas.extend(sesiones_de(nodo, MEMORIA[nodo].valor))
@@ -1497,19 +1599,24 @@ def renderizar() -> str:
     if filas:
         por_nombre["l3vpn_detalle_muestra_timestamp_seconds"].add(int(ahora))
     activos = enlaces_del_camino(camino if isinstance(camino, dict) else None)
+    camino_conocido = camino if isinstance(camino, dict) else None
     for nombre, papel, trafico, extremos in ENLACES_NUCLEO:
-        por_nombre["l3vpn_enlace_estado"].add(
-            estado_enlace(filas, extremos),
-            enlace=nombre,
-            papel=papel,
-            trafico=trafico,
-        )
-        if isinstance(camino, dict):
-            por_nombre["l3vpn_enlace_en_camino"].add(1 if nombre in activos else 0, enlace=nombre)
+        estado = estado_enlace(filas, extremos)
+        origen = origen_del_enlace(camino_conocido, nombre)
+        por_nombre["l3vpn_enlace_estado"].add(estado, enlace=nombre, papel=papel, trafico=trafico)
+        if camino_conocido is not None:
+            por_nombre["l3vpn_enlace_en_camino"].add(
+                1 if nombre in activos else 0, enlace=nombre, origen=origen
+            )
+        por_nombre["l3vpn_enlace_vista"].add(vista_enlace(estado, origen), enlace=nombre, origen=origen)
+        por_nombre["l3vpn_enlace_papel"].add(papel_enlace(camino_conocido, nombre), enlace=nombre)
     pe1 = MEMORIA["pe1"].valor
-    for marca, vrf in (("RUTA_CUST", "CUST"), ("RUTA_CUSTB", "CUST_B")):
+    for marca, tabla, vrf in (
+        ("RUTA_CUST", "CUST", "CUST · empresa A"),
+        ("RUTA_CUSTB", "CUST_B", "CUST_B · empresa B"),
+    ):
         doc = None if not pe1 else pe1.get(marca)
-        ruta = interpretar_ruta_vrf(doc, vrf)
+        ruta = interpretar_ruta_vrf(doc, tabla)
         por_nombre["l3vpn_vrf_ruta"].add(
             ruta["valor"],
             vrf=vrf,

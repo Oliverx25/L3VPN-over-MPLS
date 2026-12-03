@@ -2,6 +2,15 @@
 
 Esta carpeta deja intacto `MPLS-EMPRESARIAL/`. El laboratorio de referencia FRR sigue llamándose `mpls-empresa`, con gestión `172.20.21.0/24` y Grafana en `127.0.0.1:3000`. Esta variante se llama `mpls-nos`, usa `172.20.22.0/24` y publica Grafana en `127.0.0.1:3001`.
 
+El uso diario está en los otros documentos de esta carpeta. Este archivo guarda lo que solo aplica a CHR: licencia, TCG, la correspondencia ether/veth, el temporizador BFD que no se pudo copiar y las cifras medidas el 2026-12-03.
+
+| Documento | Contenido |
+| --- | --- |
+| [README.md](README.md) | Topología, empresas y cómo levantarlo |
+| [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Terminales, casos CP-01 a CP-16 y filtros de Wireshark |
+| [GLOSARIO_Y_EXPLICACION.md](GLOSARIO_Y_EXPLICACION.md) | Fundamentos, trama, glosario y lectura de los archivos |
+| [observabilidad/README.md](observabilidad/README.md) | Tablero, clics, métricas y regeneración |
+
 Nokia SR OS no está en esta VM: no hay imagen `nokia_srsim` ni un archivo de licencia. No se inventó ninguna. Los ocho routers son MikroTik CHR, kind `mikrotik_chr`, imagen `mikrotik/chr:7.24.5`. Containerlab 0.83.0 arranca ese kind como contenedor con QEMU dentro. Aquí no existe `/dev/kvm` (el invitado KVM no expone `vmx` ni `svm`), así que CHR corre con TCG. Arrancó igual.
 
 ## Licencia y límite de velocidad
@@ -93,37 +102,21 @@ Grafana anónimo, solo lectura: <http://127.0.0.1:3001>. Los tres tableros son O
 
 ## Verificar
 
+El paso a paso, con la terminal de cada comando y el filtro de Wireshark, está en [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md). Los cuatro atajos, todos desde esta carpeta:
+
 ```bash
-# Pedido. La misma IP debe decir la empresa del PC.
 docker exec clab-mpls-nos-pc-a python3 /opt/pedidos/cliente.py salud
 docker exec clab-mpls-nos-pc-b python3 /opt/pedidos/cliente.py salud
-
-# Prefijo que solo existe en B. A recibe ICMP unreachable desde 192.168.1.0.
-docker exec -e DESTINO=10.202.20.10 -e TIMEOUT=3 clab-mpls-nos-pc-a python3 /opt/pedidos/cliente.py sonda
-docker exec -e DESTINO=10.202.20.10 -e TIMEOUT=3 clab-mpls-nos-pc-b python3 /opt/pedidos/cliente.py sonda
-
-# Prefijo fuera de la política. Lo anuncia CE1 y lo retira al terminar.
 python3 scripts/prefijo-no-autorizado.py
-
-# Corte de P1–P2. Restaura netem y use-bfd aunque la medición falle.
 python3 scripts/ensayo-bfd.py 3
 ```
 
-Una muestra del colector, sin levantar el servidor:
+`ensayo-bfd.py` restaura `netem` y `use-bfd` aunque una medición falle. Una muestra del colector, sin el ciclo de 15 s:
 
 ```bash
 python3 observabilidad/colector/colector.py --una-vez
-python3 -m unittest observabilidad/colector/pruebas.py
+python3 observabilidad/colector/pruebas.py
 ```
-
-Consulta que usa el mismo Prometheus que Grafana:
-
-```bash
-curl -sG 'http://127.0.0.1:3001/api/datasources/proxy/uid/prometheus/api/v1/query' \
-  --data-urlencode 'query=l3vpn_camino_metrica'
-```
-
-Con el laboratorio sano esa consulta vale 31, `l3vpn_camino_estado` vale 1 con salto `10.0.12.1` e interfaz `ether3`, las dos empresas valen 1 y `count(l3vpn_sesion_estado==1)` vale 31. La etiqueta de transporte de `10.20.20.0/24` es 19. La VPN es 16 en CUST y 17 en CUST_B.
 
 ## Apagar
 
@@ -137,7 +130,7 @@ El segundo comando no toca `mpls-empresa` ni el Grafana del puerto 3000.
 
 ## Captura de etiquetas
 
-La veth de datos vive en el netns del CHR. En este anfitrión `tcpdump` no tiene capacidades para abrirla desde fuera. La captura que funcionó usa `dumpcap` de `ghcr.io/srl-labs/wireshark-vnc-docker` unido al netns, con filtro `ether proto 0x8847`, y luego `tcpdump -r` en el anfitrión.
+El procedimiento, con una terminal por interfaz y el filtro de visualización, es el caso CP-10 de [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md). La veth de datos vive en el netns del CHR. En este anfitrión `tcpdump` no tiene capacidades para abrirla desde fuera. La captura que funcionó usa `dumpcap` de `ghcr.io/srl-labs/wireshark-vnc-docker` unido al netns, con filtro de captura `ether proto 0x8847`, y luego `tcpdump -r` o Wireshark en el anfitrión.
 
 Tráfico de ida, `10.10.10.10 → 10.20.20.10`, camino principal, medido el 2026-12-03:
 
@@ -153,9 +146,9 @@ Esas etiquetas las asigna esta imagen. El tablero las lee de la FIB en cada mues
 
 ## Tableros
 
-El colector habla REST con `172.20.22.11–14` y normaliza OSPF, LDP, BFD, VPNv4 y eBGP al formato que ya dibujan los tableros. Los contadores RX/TX salen de la veth `eth2` y `eth3` de PE1, etiquetadas como ether3 y ether4.
+Cómo se lee cada clic, qué tramo es inferido y cómo se regeneran los JSON está en [observabilidad/README.md](observabilidad/README.md). El colector habla REST con `172.20.22.11–14`. Los contadores RX/TX salen de una sola veth por enlace del núcleo: PE1 `eth2` y `eth3`, P1 `eth2` y `eth3`, P2 `eth2`. No se suma el otro extremo.
 
-RouterOS 7.24.5 no publica el tiempo en estado de LDP ni la edad de la ruta VPN. Esas celdas quedan vacías. No se rellenan con cifras del laboratorio FRR. «Caído» es un vecino que responde y no está operativo. «Vecino ausente» es una consulta completa que ya no lo lista. «Sin datos» es una consulta fallida.
+RouterOS 7.24.5 no publica el tiempo en estado de LDP. Esa celda dice «Sin dato». No se rellena con cifras del laboratorio FRR. «Observado al menos desde» es el reloj de este colector. «Caído» es un vecino que responde y no está operativo. «Vecino ausente» es una consulta completa que ya no lo lista. «Sin datos» es una consulta fallida o una muestra con más de 50 s.
 
 La memoria de la VM en el tercer tablero es la del invitado entero. Con el laboratorio FRR encendido, esa cifra lo incluye.
 
