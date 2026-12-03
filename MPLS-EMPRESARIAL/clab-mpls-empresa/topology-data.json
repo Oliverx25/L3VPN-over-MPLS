@@ -9,7 +9,7 @@
         "bridge": "br-4faf7fe78c0d",
         "ipv4-subnet": "172.20.21.0/24",
         "ipv4-gw": "172.20.21.1",
-        "ipv6-gw": "fe80::6a:7eff:fe66:8991",
+        "ipv6-gw": "fe80::50fb:4eff:fe82:e648",
         "external-access": true,
         "ipam": {
           "provider": "containerlab"
@@ -410,13 +410,13 @@
         "a": {
           "node": "pc-a",
           "interface": "eth1",
-          "mac": "aa:c1:ab:4e:a1:45",
+          "mac": "aa:c1:ab:a2:5d:eb",
           "peer": "z"
         },
         "z": {
           "node": "ce1",
           "interface": "eth2",
-          "mac": "aa:c1:ab:b7:20:97",
+          "mac": "aa:c1:ab:31:46:5a",
           "peer": "a"
         }
       }
@@ -426,29 +426,13 @@
         "a": {
           "node": "ce1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:51:58:60",
+          "mac": "aa:c1:ab:79:a1:17",
           "peer": "z"
         },
         "z": {
           "node": "pe1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:f9:e8:e8",
-          "peer": "a"
-        }
-      }
-    },
-    {
-      "endpoints": {
-        "a": {
-          "node": "pe1",
-          "interface": "eth2",
-          "mac": "aa:c1:ab:36:39:b4",
-          "peer": "z"
-        },
-        "z": {
-          "node": "p",
-          "interface": "eth1",
-          "mac": "aa:c1:ab:c6:7d:1e",
+          "mac": "aa:c1:ab:20:de:05",
           "peer": "a"
         }
       }
@@ -457,14 +441,30 @@
       "endpoints": {
         "a": {
           "node": "pe1",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:79:6b:89",
+          "peer": "z"
+        },
+        "z": {
+          "node": "p",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:57:3d:67",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "pe1",
           "interface": "eth3",
-          "mac": "aa:c1:ab:4e:1f:f6",
+          "mac": "aa:c1:ab:0b:7e:7a",
           "peer": "z"
         },
         "z": {
           "node": "p2",
           "interface": "eth3",
-          "mac": "aa:c1:ab:9e:f6:0c",
+          "mac": "aa:c1:ab:0d:7b:42",
           "peer": "a"
         }
       }
@@ -474,13 +474,13 @@
         "a": {
           "node": "p",
           "interface": "eth3",
-          "mac": "aa:c1:ab:c7:18:8c",
+          "mac": "aa:c1:ab:af:b8:aa",
           "peer": "z"
         },
         "z": {
           "node": "p2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:53:01:d9",
+          "mac": "aa:c1:ab:0e:e6:30",
           "peer": "a"
         }
       }
@@ -490,13 +490,13 @@
         "a": {
           "node": "p",
           "interface": "eth2",
-          "mac": "aa:c1:ab:9b:74:f3",
+          "mac": "aa:c1:ab:a1:3d:91",
           "peer": "z"
         },
         "z": {
           "node": "pe2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:c8:d3:dc",
+          "mac": "aa:c1:ab:6d:01:c4",
           "peer": "a"
         }
       }
@@ -506,13 +506,13 @@
         "a": {
           "node": "p2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:b4:21:2c",
+          "mac": "aa:c1:ab:c7:a3:93",
           "peer": "z"
         },
         "z": {
           "node": "pe2",
           "interface": "eth3",
-          "mac": "aa:c1:ab:f2:9a:53",
+          "mac": "aa:c1:ab:1b:a7:d1",
           "peer": "a"
         }
       }
@@ -522,13 +522,13 @@
         "a": {
           "node": "pe2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:37:d3:26",
+          "mac": "aa:c1:ab:65:a7:90",
           "peer": "z"
         },
         "z": {
           "node": "ce2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:bb:7d:a7",
+          "mac": "aa:c1:ab:48:b6:01",
           "peer": "a"
         }
       }
@@ -538,13 +538,13 @@
         "a": {
           "node": "ce2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:19:11:6d",
+          "mac": "aa:c1:ab:04:c5:5c",
           "peer": "z"
         },
         "z": {
           "node": "srv-a",
           "interface": "eth1",
-          "mac": "aa:c1:ab:b4:b5:ed",
+          "mac": "aa:c1:ab:f8:4e:81",
           "peer": "a"
         }
       }
@@ -554,13 +554,13 @@
         "a": {
           "node": "pc-b",
           "interface": "eth1",
-          "mac": "aa:c1:ab:9e:3b:da",
+          "mac": "aa:c1:ab:2d:d7:63",
           "peer": "z"
         },
         "z": {
           "node": "ce-b1",
           "interface": "eth2",
-          "mac": "aa:c1:ab:b9:33:4f",
+          "mac": "aa:c1:ab:79:13:0c",
           "peer": "a"
         }
       }
@@ -570,13 +570,13 @@
         "a": {
           "node": "ce-b1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:b7:45:38",
+          "mac": "aa:c1:ab:82:42:7f",
           "peer": "z"
         },
         "z": {
           "node": "pe1",
           "interface": "eth4",
-          "mac": "aa:c1:ab:0e:c4:86",
+          "mac": "aa:c1:ab:b6:e3:d4",
           "peer": "a"
         }
       }
@@ -586,13 +586,13 @@
         "a": {
           "node": "pe2",
           "interface": "eth4",
-          "mac": "aa:c1:ab:14:17:20",
+          "mac": "aa:c1:ab:8a:31:f5",
           "peer": "z"
         },
         "z": {
           "node": "ce-b2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:9c:a5:b6",
+          "mac": "aa:c1:ab:c0:fd:62",
           "peer": "a"
         }
       }
@@ -602,13 +602,13 @@
         "a": {
           "node": "ce-b2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:ad:2f:18",
+          "mac": "aa:c1:ab:fa:81:38",
           "peer": "z"
         },
         "z": {
           "node": "srv-b",
           "interface": "eth1",
-          "mac": "aa:c1:ab:c5:4f:88",
+          "mac": "aa:c1:ab:ad:d8:d8",
           "peer": "a"
         }
       }
