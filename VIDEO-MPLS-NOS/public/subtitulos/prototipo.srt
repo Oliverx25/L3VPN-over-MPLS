@@ -1,0 +1,44 @@
+1
+00:00:00,280 --> 00:00:02,971
+MPLS conmuta por etiquetas.
+
+2
+00:00:03,091 --> 00:00:07,697
+El tránsito sigue una etiqueta corta y no consulta la red del cliente.
+
+3
+00:00:07,817 --> 00:00:12,981
+Esta secuencia usa la red real del laboratorio, con MikroTik CHR.
+
+4
+00:00:13,547 --> 00:00:21,253
+El pedido de la empresa A va de 10.10.10.10 al servidor 10.20.20.10.
+
+5
+00:00:21,373 --> 00:00:27,662
+Con métrica 31, el camino pasa por PE1, P1, P2 y PE2.
+
+6
+00:00:27,782 --> 00:00:31,656
+La empresa B repite esas direcciones en otra tabla.
+
+7
+00:00:32,213 --> 00:00:37,423
+El 3 de diciembre de 2026, PE1 impuso dos etiquetas.
+
+8
+00:00:37,543 --> 00:00:42,582
+Transporte 19 y, debajo, la 16. Eso es un push.
+
+9
+00:00:42,702 --> 00:00:47,787
+P1 cambia solo la externa, de 19 a 20. Eso es un swap.
+
+10
+00:00:47,907 --> 00:00:53,712
+P2 retira el transporte porque PE2 anunció la etiqueta 3. Es PHP.
+
+11
+00:00:53,832 --> 00:00:56,755
+A PE2 llega únicamente la 16.
+
