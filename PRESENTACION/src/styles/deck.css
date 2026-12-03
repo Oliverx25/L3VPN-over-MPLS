@@ -1,0 +1,281 @@
+.deck {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.deck.is-dark-slide {
+  background: var(--bg-dark);
+}
+
+.deck-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.deck-chrome {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-bottom: 1px solid var(--line);
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity var(--chrome-fade), transform var(--chrome-fade);
+}
+
+.deck-chrome.is-bottom {
+  top: auto;
+  bottom: 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  transform: translateY(8px);
+}
+
+.deck.show-chrome .deck-chrome,
+.deck.show-chrome-hover .deck-chrome {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.deck-hotzone {
+  position: absolute;
+  z-index: 15;
+  left: 0;
+  right: 0;
+  height: 28px;
+}
+
+.deck-hotzone.top {
+  top: 0;
+}
+
+.deck-hotzone.bottom {
+  bottom: 0;
+}
+
+.deck-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+
+.deck-brand strong {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.deck-brand small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.deck-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-actions button,
+.deck-nav button,
+.step-controls button,
+.toc-panel button,
+.presenter-panel button {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px 14px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.deck-actions button.primary,
+.deck-nav button.primary,
+.step-controls button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.deck-actions button:disabled,
+.deck-nav button:disabled,
+.step-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deck-count {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+.deck-progress {
+  flex: 1;
+  max-width: 360px;
+  height: 2px;
+  background: var(--line);
+}
+
+.deck-progress > div {
+  height: 100%;
+  background: var(--primary);
+}
+
+.deck-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.deck-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.slide-indicator {
+  position: absolute;
+  z-index: 12;
+  right: 24px;
+  bottom: 20px;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.deck.is-dark-slide .slide-indicator {
+  color: #94a3b8;
+}
+
+.toc-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 40px;
+}
+
+.toc-panel {
+  width: min(920px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  padding: 28px;
+}
+
+.toc-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.toc-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.toc-panel ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.toc-panel li button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 10px 8px;
+}
+
+.toc-panel li button span {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.presenter-panel {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  right: 0;
+  width: min(420px, 38vw);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--line-strong);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+
+.presenter-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.presenter-panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.presenter-panel .notes-body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.presenter-panel .next-preview {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.presenter-panel .next-preview strong {
+  display: block;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.presenter-timer {
+  font-family: var(--mono);
+  font-size: 20px;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  background: var(--surface-soft);
+  padding: 0.08em 0.35em;
+}

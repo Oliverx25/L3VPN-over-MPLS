@@ -148,3 +148,7 @@ MPLS-EMPRESARIAL/
 ```
 
 `containerlab deploy` crea `clab-mpls-corp/` o `clab-mpls-empresa/` junto al YAML. Esa carpeta es estado del despliegue, no parte del diseño.
+
+## Presentación web
+
+La exposición académica vive en [`PRESENTACION/`](PRESENTACION/README.md) (Vite + React, lienzo 1920×1080). La narrativa de laboratorio se centra en **MPLS-EMPRESARIAL-NOS**. Ver `PRESENTACION/docs/GUION_EXPOSICION.md`.

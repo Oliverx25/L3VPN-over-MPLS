@@ -1,0 +1,61 @@
+:root {
+  /* Editorial suizo · Cisco Live · Keynote */
+  --bg: #fafafa;
+  --bg-dark: #111827;
+  --ink: #111827;
+  --muted: #64748b;
+  --primary: #2563eb;
+  --primary-ink: #1d4ed8;
+  --service: #0d9488;
+  --labels: #d97706;
+  --line: #e5e7eb;
+  --line-strong: #cbd5e1;
+  --surface: #ffffff;
+  --surface-soft: #f3f4f6;
+  --chapter-bg: #111827;
+  --chapter-ink: #fafafa;
+  --warn: #b91c1c;
+  --ok: #0f766e;
+  --client-a: #2563eb;
+  --client-b: #0d9488;
+
+  --font: "Source Sans 3", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --slide-w: 1920px;
+  --slide-h: 1080px;
+  --margin-x: 96px;
+  --margin-y: 72px;
+  --pad-x: 96px;
+  --pad-y: 72px;
+  --space-3: 20px;
+  --chrome-fade: 160ms ease;
+
+  --fs-hero: 148px;
+  --fs-chapter: 96px;
+  --fs-title: 64px;
+  --fs-lead: 34px;
+  --fs-body: 28px;
+  --fs-small: 20px;
+  --fs-kicker: 18px;
+  --fs-ref: 16px;
+  --lh-title: 1.05;
+  --lh-body: 1.35;
+
+  --title-xl: 140px;
+  --title-lg: 68px;
+  --title-md: 56px;
+  --body-lg: 34px;
+  --body-md: 28px;
+  --kicker: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

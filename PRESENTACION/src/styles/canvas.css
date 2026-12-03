@@ -1,0 +1,111 @@
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  font: inherit;
+}
+
+.slide-canvas-host {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.slide-canvas-host.is-dark {
+  background: var(--bg-dark);
+}
+
+.slide-canvas {
+  position: relative;
+  transform-origin: center center;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.slide-canvas-host.is-dark .slide-canvas {
+  background: var(--bg-dark);
+  color: #f8fafc;
+}
+
+.slide-shell {
+  position: absolute;
+  inset: var(--margin-y) var(--margin-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.slide-shell > .topo-wrap,
+.slide-shell > .forward-wrap,
+.slide-shell > .journey-wrap,
+.slide-shell > .bfd-wrap,
+.slide-shell > .step-player,
+.slide-shell > .fec-diagram {
+  flex: 1;
+  min-height: 0;
+}
+
+.kicker,
+.chapter-mark {
+  margin: 0;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.chapter-mark {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.slide-title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  max-width: 22ch;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
+  color: var(--muted);
+  max-width: 36ch;
+}
+
+.body {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  max-width: 40ch;
+}
+
+.ref-line {
+  margin: 0;
+  margin-top: auto;
+  font-size: var(--fs-ref);
+  color: var(--muted);
+  font-family: var(--mono);
+}

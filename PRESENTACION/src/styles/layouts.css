@@ -1,0 +1,248 @@
+.cover-layout {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 32px;
+  padding: var(--margin-y) var(--margin-x);
+  align-items: center;
+}
+
+.cover-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 24px;
+  max-width: 640px;
+}
+
+.cover-org {
+  margin: 0;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cover-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+}
+
+.cover-hero {
+  margin: 0;
+  font-size: var(--fs-hero);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-weight: 700;
+}
+
+.cover-sub {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cover-desc {
+  margin: 0;
+  font-size: var(--fs-lead);
+  color: var(--muted);
+  max-width: 28ch;
+}
+
+.cover-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.cover-foot strong {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+
+.cover-art {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.cover-art svg {
+  width: min(100%, 520px);
+  height: auto;
+}
+
+.chapter-layout {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: var(--margin-y) var(--margin-x);
+  background: var(--bg-dark);
+  color: #f8fafc;
+}
+
+.chapter-layout .kicker,
+.chapter-layout .chapter-mark {
+  color: #94a3b8;
+}
+
+.chapter-layout .slide-title {
+  font-size: var(--fs-chapter);
+  max-width: 14ch;
+  color: #fff;
+}
+
+.chapter-layout .lead {
+  color: #cbd5e1;
+}
+
+.plain-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: var(--fs-body);
+}
+
+.plain-list li {
+  padding-left: 18px;
+  border-left: 3px solid var(--primary);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  margin-top: 28px;
+  align-items: start;
+}
+
+.fact-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 36px;
+}
+
+.fact-row article {
+  border-top: 2px solid var(--ink);
+  padding-top: 16px;
+}
+
+.fact-row h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.fact-row p,
+.fact-row strong {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.split-advantage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  margin-top: auto;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.split-advantage h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.split-advantage p {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 24px;
+  align-items: baseline;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.timeline-row time {
+  font-family: var(--mono);
+  font-size: 28px;
+  color: var(--primary);
+}
+
+.timeline-row p {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.command-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.command-list pre {
+  margin: 0;
+  padding: 16px 18px;
+  background: var(--surface-soft);
+  border-left: 3px solid var(--primary);
+  font-family: var(--mono);
+  font-size: 22px;
+  overflow-x: auto;
+}
+
+.bib-list {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 22px;
+}
+
+.bib-list li {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 16px;
+}
+
+.bib-list code {
+  font-size: 18px;
+}
